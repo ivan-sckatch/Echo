@@ -11,9 +11,15 @@ namespace EchoGame.Tests
     public class Level01Tests
     {
         TimeCycleManager c;
+        InputSettings.BackgroundBehavior previousBackground;
+        InputSettings.EditorInputBehaviorInPlayMode previousEditorInput;
         static readonly WaitForFixedUpdate Step = new WaitForFixedUpdate();
         [UnitySetUp] public IEnumerator Load()
         {
+            previousBackground = InputSystem.settings.backgroundBehavior;
+            previousEditorInput = InputSystem.settings.editorInputBehaviorInPlayMode;
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            InputSystem.settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
             Time.timeScale = 1;
             yield return SceneManager.LoadSceneAsync("Level_01");
             yield return null;
@@ -22,7 +28,13 @@ namespace EchoGame.Tests
             Time.timeScale = 8;
         }
         [UnityTearDown] public IEnumerator Cleanup()
-        { c.Game.SetState(GameState.Playing); Time.timeScale = 1; yield return null; }
+        {
+            if (c) c.Game.SetState(GameState.Playing);
+            Time.timeScale = 1;
+            InputSystem.settings.backgroundBehavior = previousBackground;
+            InputSystem.settings.editorInputBehaviorInPlayMode = previousEditorInput;
+            yield return null;
+        }
         IEnumerator Walk(Vector3 target, int maximumSteps = 400)
         {
             var cc = c.Player.GetComponent<CharacterController>();

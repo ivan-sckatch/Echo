@@ -40,6 +40,8 @@ namespace EchoGame
             { Game.Cycles.Recorder.Capture(Game.Cycles.Player.Capture(Game.Cycles.Elapsed)); Game.Cycles.Recorder.RecordInteraction(new RecordedInteraction(Game.Cycles.Elapsed, button.StableId)); }
             if (target is GeometryTerminal terminal && Game.Cycles.IsRecording)
             { Game.Cycles.Recorder.Capture(Game.Cycles.Player.Capture(Game.Cycles.Elapsed)); Game.Cycles.Recorder.RecordInteraction(new RecordedInteraction(Game.Cycles.Elapsed, terminal.StableId)); }
+            if (target is IRecordedInteractable recorded && Game.Cycles.IsRecording)
+            { Game.Cycles.Recorder.Capture(Game.Cycles.Player.Capture(Game.Cycles.Elapsed)); Game.Cycles.Recorder.RecordInteraction(new RecordedInteraction(Game.Cycles.Elapsed, recorded.RecordingId, recorded.RecordingKind, View.transform.forward)); }
         }
     }
 }

@@ -1,13 +1,15 @@
 using UnityEngine;
 namespace EchoGame
 {
-    public enum InteractionKind { Press }
+    public enum InteractionKind { Press, Grab, Drop }
     [System.Serializable] public struct RecordedInteraction
     {
         public float Time;
         public string TargetId;
         public InteractionKind Kind;
-        public RecordedInteraction(float time, string id) { Time = time; TargetId = id; Kind = InteractionKind.Press; }
+        public Vector3 Direction;
+        public RecordedInteraction(float time, string id, InteractionKind kind = InteractionKind.Press, Vector3 direction = default)
+        { Time = time; TargetId = id; Kind = kind; Direction = direction; }
     }
     public static class InteractionAccess
     {

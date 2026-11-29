@@ -67,7 +67,7 @@ namespace EchoGame.UI
         {
             State = state;
             hasState = true;
-            if (Backdrop) Backdrop.Show(state == UIState.Paused || state == UIState.Settings);
+            if (Backdrop) Backdrop.Show(state == UIState.Paused || state == UIState.Settings || state == UIState.LevelSelect);
             HUD.Show(state == UIState.Gameplay);
             Timeline.Motion.Show(state == UIState.Timeline);
             Main.Motion.Show(state == UIState.MainMenu);

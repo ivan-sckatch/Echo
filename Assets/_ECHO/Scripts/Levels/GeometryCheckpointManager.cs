@@ -12,6 +12,7 @@ namespace EchoGame
         public Light[] CheckpointLights;
         public Material PendingMaterial, FixedMaterial;
         public int ActiveCheckpoint { get; private set; }
+        public bool Announce = true;
         GeometrySnapshot[] baseline;
         float glow;
         public void ResetState(bool full)
@@ -33,7 +34,7 @@ namespace EchoGame
             {
                 if (!lowerReady) return false;
                 foreach (var m in Mechanisms) if (m.Section == 0 && (m.IsMoving || !m.AtTarget))
-                { Cycles.Notify("Механизм ещё не завершил движение", 2); return false; }
+                { if (Announce) Cycles.Notify("Механизм ещё не завершил движение", 2); return false; }
             }
             // Reaching the second pad completes the tier, even during retraction.
             foreach (var m in Mechanisms) if (m.Section == ActiveCheckpoint) m.Freeze();
@@ -42,7 +43,7 @@ namespace EchoGame
             Cycles.ClearCheckpointEchoes();
             Cycles.Restart(false);
             glow = 1.5f; Refresh();
-            Cycles.Notify("Контрольная точка активирована · Геометрия зафиксирована · Новая временная петля", 5);
+            if (Announce) Cycles.Notify("Контрольная точка активирована · Геометрия зафиксирована · Новая временная петля", 5);
             return true;
         }
         public bool ContainsNext(Vector3 feet)

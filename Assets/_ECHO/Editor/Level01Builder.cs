@@ -116,6 +116,7 @@ namespace EchoGame.Editor
             EditorBuildSettings.scenes = buildScenes.ToArray();
             AssetDatabase.SaveAssets();
             Level01ArtBuilder.Apply();
+            Level01ModularBuilder.Apply();
             Debug.Log("ECHO: Level 01 generated and saved: " + ScenePath);
         }
         static GameObject Node(string name, GameObject parent = null)

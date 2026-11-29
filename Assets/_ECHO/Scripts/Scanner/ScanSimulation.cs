@@ -70,7 +70,7 @@ namespace EchoGame
                 { visual = ScanVisualController.Create(echo.transform, "Echo scan beam", EchoBeamMaterial, BeamWidth); echoes.Add(echo.Id, visual); }
                 var frame = echo.IsActive ? echo.CurrentFrame.Scan : default;
                 var target = ScanDetector.Trace(frame, PlayerScanner.Range, DetectionMask, Registry, true, out var end);
-                if (target) target.Submit(echo.Id);
+                if (target && (!Cycles.PhysicsPuzzle || Cycles.PhysicsPuzzle.CanEchoSignal(echo, target))) target.Submit(echo.Id);
                 visual.Render(frame, end, target);
             }
             foreach (var node in Nodes)

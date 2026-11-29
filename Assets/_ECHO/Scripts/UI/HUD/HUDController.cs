@@ -17,6 +17,7 @@ namespace EchoGame.UI
         public CrosshairUI Crosshair;
         public InteractionPromptUI Prompt;
         public ScannerHUD Scanner;
+        public bool ShowGameplayText = true;
         static readonly System.Collections.Generic.HashSet<string> learnedHints = new System.Collections.Generic.HashSet<string>();
         bool interaction;
         Coroutine noticeRoutine;
@@ -54,10 +55,11 @@ namespace EchoGame.UI
             }
         }
         public void Show(bool visible)
-        { Motion.Show(visible); Crosshair.SetVisible(visible); Prompt.SetAllowed(visible); if (!visible) NoticePanel.Show(false); }
-        public void SetInteraction(bool available, string text) { interaction = available; Crosshair.SetInteractable(available); Prompt.SetPrompt(available, text); }
+        { Motion.Show(visible); Crosshair.SetVisible(visible); Prompt.SetAllowed(visible && ShowGameplayText); if (!visible || !ShowGameplayText) NoticePanel.Show(false); }
+        public void SetInteraction(bool available, string text) { available &= ShowGameplayText; interaction = available; Crosshair.SetInteractable(available); Prompt.SetPrompt(available, ShowGameplayText ? text : ""); }
         public void Notice(string text, bool error)
         {
+            if (!ShowGameplayText) return;
             if (!error && (text.Contains("R —") || text.Contains("Tab —") || text.Contains("ПКМ")) && !learnedHints.Add(text)) return;
             NoticeText.text = text; NoticeText.color = error ? UITheme.Error : UITheme.Text;
             if (noticeRoutine != null) StopCoroutine(noticeRoutine);

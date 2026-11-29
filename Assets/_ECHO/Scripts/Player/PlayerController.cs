@@ -7,6 +7,7 @@ namespace EchoGame
     {
         public Transform View;
         public TemporalScanner Scanner;
+        public PhysicsCarry CarryObject;
         [Min(0)] public float Speed = 4.5f;
         public float MouseSensitivity = .1f;
         public float JumpHeight = 1.1f;
@@ -45,7 +46,12 @@ namespace EchoGame
             controller.Move((move + Vector3.up * vertical) * dt);
         }
         public EchoFrame Capture(float time)
-        { var frame = new EchoFrame(time, Feet, transform.eulerAngles.y, pitch); if (Scanner) frame.Scan = Scanner.Current; return frame; }
+        {
+            var frame = new EchoFrame(time, Feet, transform.eulerAngles.y, pitch);
+            if (Scanner) frame.Scan = Scanner.Current;
+            if (CarryObject && CarryObject.IsHeldByPlayer) { frame.HeldObjectId = CarryObject.StableId; frame.CarryTarget = CarryObject.PlayerTarget; }
+            return frame;
+        }
         public void Teleport(Transform spawn)
         {
             if (!controller) controller = GetComponent<CharacterController>();

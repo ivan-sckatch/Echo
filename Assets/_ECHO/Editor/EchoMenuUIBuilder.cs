@@ -78,6 +78,23 @@ namespace EchoGame.Editor
             foot.alignment = TextAlignmentOptions.Center;
             return menu;
         }
+        static LevelSelectUI BuildLevelSelection(Transform root)
+        {
+            var motion = MenuGroup("Level select", root, .56f);
+            var menu = motion.gameObject.AddComponent<LevelSelectUI>(); menu.Motion = motion;
+            var content = MenuContent("Level selection composition", motion, new Vector2(1520, 960));
+            Title(content, "ВЫБОР УРОВНЯ", 170, 68, 1180, 104);
+            var subtitle = MenuLabel(content, "Испытательные комплексы", 25, 260, 205, 1000, 46, UITheme.Muted);
+            subtitle.alignment = TextAlignmentOptions.Center;
+            menu.FirstLevel = TextButton(content, "01 · Первый след", 420, 290, 720, 35);
+            menu.SecondLevel = TextButton(content, "02 · Скрытый сигнал", 420, 370, 720, 35);
+            menu.ThirdLevel = TextButton(content, "03 · Поймай момент", 420, 450, 720, 35);
+            menu.FourthLevel = TextButton(content, "04 · Ложная цель", 420, 530, 720, 35);
+            menu.FifthLevel = TextButton(content, "05 · Согласие", 420, 610, 720, 35);
+            menu.SixthLevel = TextButton(content, "06 · Разрыв", 420, 690, 720, 35);
+            menu.Back = TextButton(content, "Назад", 420, 790, 720, 32);
+            return menu;
+        }
         static Slider ThinSlider(Transform parent, float x, float y, float min, float max)
         {
             var hit = Image("Slider", parent, Color.clear); hit.raycastTarget = true;

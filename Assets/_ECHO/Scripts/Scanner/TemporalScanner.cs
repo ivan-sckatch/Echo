@@ -12,7 +12,8 @@ namespace EchoGame
         public void Inspect(TimeCycleManager cycles)
         {
             string title = "", action = "";
-            if (cycles.IsResearch && Current.Enabled && Physics.Raycast(Current.Origin, Current.Direction, out var hit, Range, ~0, QueryTriggerInteraction.Collide))
+            int mask = cycles.Scanning ? cycles.Scanning.DetectionMask.value : ~0;
+            if (cycles.IsResearch && Current.Enabled && Physics.Raycast(Current.Origin, Current.Direction, out var hit, Range, mask, QueryTriggerInteraction.Collide))
                 ResearchInspection.Describe(hit.collider, cycles, out title, out action);
             InspectionTitle = title; InspectionAction = action;
         }

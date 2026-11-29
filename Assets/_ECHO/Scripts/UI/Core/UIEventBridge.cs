@@ -10,6 +10,7 @@ namespace EchoGame.UI
         public TimeCycleManager Cycles;
         public PlayerInteraction InteractionSource;
         public MonoBehaviour ContextSource;
+        public bool ShowGameplayText = true;
         public UISnapshot Current { get; private set; } = new UISnapshot();
         public string CurrentNotice { get; private set; }
         public event Action<UISnapshot> Changed;
@@ -67,9 +68,10 @@ namespace EchoGame.UI
                     Current.Scanner.Action != scanner.InspectionAction) Publish();
             }
         }
-        void OnInteraction(bool available, string text) => Interaction?.Invoke(available, text);
-        void OnInteractionPerformed(string text) => InteractionOccurred?.Invoke(text, Cycles.Elapsed);
-        public void PushNotice(string text, float seconds = 8) { CurrentNotice = text; Notice?.Invoke(text, false); }
+        void OnInteraction(bool available, string text) => Interaction?.Invoke(ShowGameplayText && available, ShowGameplayText ? text : "");
+        void OnInteractionPerformed(string text) { if (ShowGameplayText) InteractionOccurred?.Invoke(text, Cycles.Elapsed); }
+        public void PushNotice(string text, float seconds = 8)
+        { if (!ShowGameplayText) return; CurrentNotice = text; Notice?.Invoke(text, false); }
         void PruneCache()
         {
             var live = new HashSet<EchoRecording>();
@@ -98,12 +100,13 @@ namespace EchoGame.UI
                 Recording = Cycles.IsRecording ? RecordingState.Recording : Cycles.HasFinishedRecording ? RecordingState.Completed : RecordingState.Waiting,
                 Phase = Game.State == GameState.Playing ? SessionPhase.Playing : Game.State == GameState.Paused ? SessionPhase.Paused :
                     Game.State == GameState.Timeline ? SessionPhase.Timeline : Game.State == GameState.LevelCompleted ? SessionPhase.Completed : SessionPhase.Resetting,
-                Echoes = list, Level = Cycles.LevelName,
+                Echoes = list, Level = Cycles.LevelName, IsResearch = Cycles.IsResearch,
                 NextScene = !string.IsNullOrEmpty(Cycles.NextLevelScene) ? Cycles.NextLevelScene :
                     SceneManager.GetActiveScene().name == "Level_01" && Application.CanStreamedLevelBeLoaded("Level_02") ? "Level_02" :
                     SceneManager.GetActiveScene().name == "Level_02" && Application.CanStreamedLevelBeLoaded("Level_03") ? "Level_03" :
                     SceneManager.GetActiveScene().name == "Level_03" && Application.CanStreamedLevelBeLoaded("Level_04") ? "Level_04" :
-                    SceneManager.GetActiveScene().name == "Level_04" && Application.CanStreamedLevelBeLoaded("Level_05_Soglasie") ? "Level_05_Soglasie" : null,
+                    SceneManager.GetActiveScene().name == "Level_04" && Application.CanStreamedLevelBeLoaded("Level_05_Soglasie") ? "Level_05_Soglasie" :
+                    SceneManager.GetActiveScene().name == "Level_05_Soglasie" && Application.CanStreamedLevelBeLoaded("Level_06") ? "Level_06" : null,
                 Scanner = BuildScannerData()
             };
             if (ContextSource is IUIContextSource context)

@@ -14,7 +14,38 @@ namespace EchoGame.Tests
 {
     public class MenuDesignTests
     {
-        public const string Reports = "C:/Users/user/Desktop/4-ый курс/Диплом/.work-gdd/validation/2026-11-27-MenuImplementation";
+        public const string Reports = "C:/Users/user/Desktop/4-ый курс/Диплом/.work-gdd/validation/2026-11-28-Level06/MenuRegression";
+        [UnityTest]
+        public IEnumerator LevelSelectionOpensAllCampaignScenesAndReturns()
+        {
+            string original = JsonUtility.ToJson(UISettingsManager.Current);
+            try
+            {
+                foreach (string scene in new[] { "Level_01", "Level_02", "Level_03", "Level_04", "Level_05_Soglasie", "Level_06" })
+                {
+                    yield return SceneManager.LoadSceneAsync("MainMenu"); yield return null;
+                    var ui = Object.FindAnyObjectByType<UIManager>();
+                    ui.Main.LevelSelect.onClick.Invoke(); yield return new WaitForSecondsRealtime(.2f);
+                    Assert.That(ui.State, Is.EqualTo(UIState.LevelSelect));
+                    var buttons = new[] { ui.Levels.FirstLevel, ui.Levels.SecondLevel, ui.Levels.ThirdLevel, ui.Levels.FourthLevel, ui.Levels.FifthLevel, ui.Levels.SixthLevel };
+                    Assert.That(buttons.All(button => button && button.gameObject.activeSelf), Is.True);
+                    Assert.That(buttons.All(button => button.GetComponent<Image>().color.a == 0), Is.True);
+                    Assert.That(ui.Levels.Motion.GetComponentsInChildren<Button>().Length, Is.EqualTo(7));
+                    if (scene == "Level_01")
+                    {
+                        yield return Capture(ui, "LevelSelect");
+                        ui.Escape(); Assert.That(ui.State, Is.EqualTo(UIState.MainMenu));
+                        ui.Main.LevelSelect.onClick.Invoke();
+                        ui.Levels.Back.onClick.Invoke(); Assert.That(ui.State, Is.EqualTo(UIState.MainMenu));
+                        ui.Main.LevelSelect.onClick.Invoke();
+                    }
+                    int index = System.Array.IndexOf(new[] { "Level_01", "Level_02", "Level_03", "Level_04", "Level_05_Soglasie", "Level_06" }, scene);
+                    buttons[index].onClick.Invoke(); yield return null; yield return null;
+                    Assert.That(SceneManager.GetActiveScene().name, Is.EqualTo(scene));
+                }
+            }
+            finally { UISettingsManager.Save(JsonUtility.FromJson<UISettingsData>(original), false); Time.timeScale = 1; }
+        }
         [UnityTest]
         public IEnumerator ApprovedMenusKeepSceneContextAndApplySettings()
         {
@@ -90,7 +121,8 @@ namespace EchoGame.Tests
                     int width = (int)sample.x, height = (int)sample.y;
                     var texture = new RenderTexture(width, height, 24); texture.Create(); camera.targetTexture = texture;
                     yield return null; Canvas.ForceUpdateCanvases(); camera.Render();
-                    Transform panel = ui.State == UIState.MainMenu ? ui.Main.transform : ui.State == UIState.Paused ? ui.Pause.transform : ui.Settings.transform;
+                    Transform panel = ui.State == UIState.MainMenu ? ui.Main.transform : ui.State == UIState.Paused ? ui.Pause.transform :
+                        ui.State == UIState.LevelSelect ? ui.Levels.transform : ui.Settings.transform;
                     var title = panel.GetComponentInChildren<UIStrokeTitle>();
                     Assert.That(title, Is.Not.Null);
                     Assert.That(title.canvasRenderer, Is.Not.Null, "Title needs a CanvasRenderer");

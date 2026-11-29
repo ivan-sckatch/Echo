@@ -56,7 +56,21 @@ namespace EchoGame.UI
         {
             switch (c)
             {
-                case 'E': yield return P(.7f, 1, 0, 1, 0, 0, .7f, 0); yield return P(0, .5f, .56f, .5f); break;
+                case 'E': case 'Е': yield return P(.7f, 1, 0, 1, 0, 0, .7f, 0); yield return P(0, .5f, .56f, .5f); break;
+                case 'В':
+                    yield return P(0, 0, 0, 1, .34f, 1);
+                    yield return Arc(90, -90, .34f, .76f, .32f, .24f);
+                    yield return Arc(90, -90, .34f, .26f, .36f, .26f);
+                    yield return P(.34f, .52f, 0, .52f); yield return P(.34f, 0, 0, 0); break;
+                case 'Б':
+                    yield return P(.65f, 1, 0, 1, 0, 0, .34f, 0);
+                    yield return Arc(90, -90, .34f, .27f, .36f, .27f); yield return P(0, .54f, .34f, .54f); break;
+                case 'Ы':
+                    yield return P(0, 1, 0, 0, .2f, 0); yield return Arc(90, -90, .2f, .25f, .25f, .25f);
+                    yield return P(.2f, .5f, 0, .5f); yield return P(.7f, 0, .7f, 1); break;
+                case 'Я':
+                    yield return P(.7f, 0, .7f, 1, .35f, 1); yield return Arc(90, 270, .35f, .75f, .35f, .25f);
+                    yield return P(.35f, .5f, .7f, .5f); yield return P(.37f, .5f, 0, 0); break;
                 case 'C': case 'С': yield return Arc(42, 318); break;
                 case 'H': case 'Н': yield return P(0, 0, 0, 1); yield return P(.7f, 0, .7f, 1); yield return P(0, .5f, .7f, .5f); break;
                 case 'O': case 'О': yield return Arc(0, 360); break;

@@ -34,6 +34,7 @@ namespace EchoGame.Editor
             catch (IOException) { return; } // A request may still be being written by a local tool.
             if (command == "art01") Level01ArtBuilder.Apply();
             else if (command == "approvedmenus") EchoUIBuilder.ApplyMenuDesign();
+            else if (command == "menuprefab") EchoUIBuilder.RefreshPrefabOnly();
             else if (command == "testapprovedmenus") Run(TestMode.PlayMode, "Echo.PlayTests", "ApprovedMenus", "^EchoGame.Tests.MenuDesignTests");
             else if (command == "testmenuui") Run(TestMode.PlayMode, "Echo.PlayTests", "MenuUIRegression", "^EchoGame.Tests.UITests");
             else if (command == "capsule01") Level01CapsuleBuilder.Apply();

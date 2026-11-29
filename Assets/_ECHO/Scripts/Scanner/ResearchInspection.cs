@@ -7,6 +7,23 @@ namespace EchoGame
         public static bool Describe(Collider hit, TimeCycleManager cycles, out string title, out string action)
         {
             title = action = "";
+            if (cycles.PhysicsPuzzle)
+            {
+                var level=cycles.PhysicsPuzzle;
+                var phase=hit.GetComponentInParent<PhaseNode>();
+                if(phase){title=phase==level.BridgeNode ? "ФАЗОВЫЙ УЗЕЛ МОСТА" : "ТЕРМИНАЛ ШЛЮЗА";action=phase==level.BridgeNode ? "Поддерживает выдвижной мост непрерывным сигналом сканера." : "Подаёт непрерывный сигнал на выходной шлюз.";return true;}
+                var mass=hit.GetComponentInParent<WeightedPressurePlate>();
+                if(mass){title="ВЕСОВАЯ ПЛАТФОРМА";action=$"Реагирует на массу физических объектов. Порог: {mass.MinimumMass:0.#} кг.";return true;}
+                var body=hit.GetComponentInParent<PhysicsResettable>();
+                if(body){title=body==level.Cube ? "ФИЗИЧЕСКИЙ КУБ" : "ФИЗИЧЕСКИЙ ШАР";action=$"Масса {body.GetComponent<Rigidbody>().mass:0.#} кг. Подчиняется гравитации и столкновениям.";return true;}
+                if(hit.GetComponentInParent<ReleaseGate>()){title="ЗАТВОР";action="Освобождает удерживаемый шар. Действие воспроизводится Эхо.";return true;}
+                if(hit.GetComponentInParent<PhysicsChainRecovery>()){title="ВОССТАНОВЛЕНИЕ МЕХАНИЗМА";action="Возвращает физическую цепочку и подъёмник в исходное состояние.";return true;}
+                if(hit.GetComponentInParent<MovingPlatform>()){title="ПОДЪЁМНИК";action="Перемещается по сигналу приёмной весовой платформы.";return true;}
+                var geometry=hit.GetComponentInParent<GeometryMechanism>();
+                if(geometry){title=geometry==level.Bridge ? "ВЫДВИЖНОЙ МОСТ" : "УДЕРЖИВАЮЩИЙ ЗАТВОР";action="Меняет положение по управляющему сигналу.";return true;}
+                var exit=hit.GetComponentInParent<DoorController>();
+                if(exit){title="ШЛЮЗ";action=exit==level.FinalDoor ? "Проверяет состояние приёмника, подъёмника и терминала." : "Управляется весовой платформой.";return true;}
+            }
             if (cycles.GeometryPuzzle)
             {
                 var terminal = hit.GetComponentInParent<GeometryTerminal>();

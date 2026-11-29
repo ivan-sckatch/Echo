@@ -31,6 +31,9 @@ namespace EchoGame.Tests
         IEnumerator Wait(float seconds){for(int i=0;i<Mathf.CeilToInt(seconds/Time.fixedDeltaTime);i++)yield return Step;}
         IEnumerator Capture(string name)
         {
+            // WaitForEndOfFrame never resumes in a batch Editor. Optional display captures
+            // must not suspend the gameplay assertions in unattended regression runs.
+            if (Application.isBatchMode) yield break;
             float speed=Time.timeScale;Time.timeScale=0;
             yield return new WaitForSecondsRealtime(.5f);
             yield return new WaitForEndOfFrame();
