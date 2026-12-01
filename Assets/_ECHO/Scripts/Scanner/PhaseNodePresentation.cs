@@ -32,15 +32,17 @@ namespace EchoGame
             SignalFlash=node.ActivatedThisStep?.35f:Mathf.Max(0,SignalFlash-dt);
             Apply(node);
         }
+        internal void Refresh(PhaseNode node) => Apply(node);
         void Apply(PhaseNode node)
         {
             if(properties==null)properties=new MaterialPropertyBlock();
             bool signal=node.IsSignaling||SignalFlash>0;
             var coreColor=signal?new Color(.12f,.9f,.47f):new Color(.12f,.76f,.84f);
-            Paint(Body,Reveal,Color.white,Color.black,false);
-            Paint(Core,Reveal,coreColor,coreColor*(signal?.8f:.12f+.4f*Opening),true);
+            float visibleReveal = Mathf.Max(Reveal, node.PulseVisibility);
+            Paint(Body,visibleReveal,Color.white,Color.black,false);
+            Paint(Core,visibleReveal,coreColor,coreColor*(signal?.8f:.12f+.4f*Opening+.32f*node.PulseVisibility),true);
             // Fine broken contours remain visible before discovery without revealing a solid housing.
-            float anomaly=node.InitiallyHidden?(1-Reveal)*(.045f+.025f*(.5f+.5f*Mathf.Sin(clock*2.1f))):0;
+            float anomaly=node.InitiallyHidden?(1-visibleReveal)*(.045f+.025f*(.5f+.5f*Mathf.Sin(clock*2.1f))):0;
             Paint(Anomaly,1,new Color(.26f,.49f,.52f,anomaly),new Color(.05f,.14f,.15f)*anomaly,true);
             if(Iris&&IrisPivots!=null)
                 for(int i=0;i<IrisPivots.Length;i++)

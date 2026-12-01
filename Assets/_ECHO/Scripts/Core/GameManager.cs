@@ -8,12 +8,28 @@ namespace EchoGame
     {
         public TimeCycleManager Cycles;
         public PlayerInteraction Interaction;
+        public DiscoveryPulse DiscoveryPulse { get; private set; }
         public GameState State { get; private set; } = GameState.Initializing;
         public event Action<GameState> StateChanged;
         public event Action EscapeRequested;
         float resumeTimeScale = 1;
         GameState resumeState = GameState.Playing;
-        void Start() { if (Cycles.TimedPuzzle) Cycles.TimedPuzzle.Initialize(); if (Cycles.ResearchLevel != null) Cycles.ResearchLevel.EnterResearch(); else Cycles.Restart(true); }
+        void InitializeDiscoveryPulse()
+        {
+            if (!Cycles || !Cycles.Player) return;
+            var rooms = EchoGame.DiscoveryPulse.SceneMarkers<ScanRoom>(gameObject.scene);
+            if (rooms.Count == 0) return;
+            var scanner = Cycles.Player.GetComponent<DiscoveryPulse>();
+            if (!scanner) scanner = Cycles.Player.gameObject.AddComponent<DiscoveryPulse>();
+            if (scanner.isActiveAndEnabled && scanner.Initialize(rooms)) DiscoveryPulse = scanner;
+        }
+        void Start()
+        {
+            InitializeDiscoveryPulse();
+            if (Cycles.TimedPuzzle) Cycles.TimedPuzzle.Initialize();
+            if (Cycles.ResearchLevel != null) Cycles.ResearchLevel.EnterResearch();
+            else Cycles.Restart(true);
+        }
         void Update()
         {
             var k = Keyboard.current;
@@ -40,10 +56,13 @@ namespace EchoGame
             }
             if (k.tabKey.wasPressedThisFrame && (State == GameState.Playing || State == GameState.Research || State == GameState.Timeline))
             { if (State == GameState.Timeline) Resume(); else SetState(GameState.Timeline); return; }
+            bool pulsePressed = DiscoveryPulse && k.qKey.wasPressedThisFrame;
+            if (pulsePressed && (State == GameState.Playing || State == GameState.Research) && !Cycles.Player.Immobilized)
+                DiscoveryPulse.Emit(Cycles.Player);
             if (State != GameState.Playing) return;
             if (k.rKey.wasPressedThisFrame && (k.leftShiftKey.isPressed || k.rightShiftKey.isPressed)) Cycles.Restart(true, resetCheckpoint: false);
             else if (k.tKey.wasPressedThisFrame) Cycles.Restart(false);
-            else if (k.rKey.wasPressedThisFrame || k.qKey.wasPressedThisFrame) Cycles.ToggleRecording();
+            else if (k.rKey.wasPressedThisFrame || (!DiscoveryPulse && k.qKey.wasPressedThisFrame)) Cycles.ToggleRecording();
             if (k.fKey.wasPressedThisFrame && Interaction) Interaction.TryInteract();
             if (State == GameState.Playing) Cycles.Player.Look();
         }
@@ -54,6 +73,8 @@ namespace EchoGame
             if (!Frozen(State) && Frozen(state)) resumeTimeScale = Time.timeScale > 0 ? Time.timeScale : 1;
             bool wasFrozen = Frozen(State);
             State = state;
+            if (DiscoveryPulse && (state == GameState.ResettingCycle || state == GameState.LevelCompleted || state == GameState.Research))
+                DiscoveryPulse.Clear();
             Time.timeScale = Frozen(state) ? 0 : wasFrozen ? resumeTimeScale : Time.timeScale > 0 ? Time.timeScale : 1;
             Cursor.lockState = state == GameState.Playing || state == GameState.Research ? CursorLockMode.Locked : CursorLockMode.None;
             Cursor.visible = state != GameState.Playing && state != GameState.Research;

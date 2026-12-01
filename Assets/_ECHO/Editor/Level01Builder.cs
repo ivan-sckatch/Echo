@@ -7,6 +7,7 @@ namespace EchoGame.Editor
     public static class Level01Builder
     {
         public const string ScenePath = "Assets/_ECHO/Scenes/Levels/Level_01.unity";
+        internal const string PlatePrefabPath = "Assets/_ECHO/Prefabs/PressurePlates/PressurePlate.prefab";
         [MenuItem("Tools/ECHO/Build Level 01")]
         public static void Build()
         {
@@ -27,7 +28,6 @@ namespace EchoGame.Editor
             var walls = Material("Walls", new Color(.22f, .25f, .29f));
             var red = Material("Locked", new Color(.75f, .12f, .12f));
             var green = Material("Active", new Color(.15f, .85f, .35f));
-            var yellow = Material("Plate", new Color(.95f, .7f, .06f));
             var cyan = Material("Echo", new Color(.1f, .8f, 1, .42f), true);
             Cube("Floor", environment, new Vector3(0, -.25f, 12), new Vector3(20, .5f, 24), floor);
             var wallRoot = Node("Walls", environment);
@@ -62,11 +62,11 @@ namespace EchoGame.Editor
             camera.nearClipPlane = .06f; camera.farClipPlane = 100; camera.fieldOfView = 75;
             camera.tag = "MainCamera"; camera.gameObject.AddComponent<AudioListener>();
             player.View = camera.transform;
-            var plateObject = Node("PressurePlate_01", gameplay);
+            var platePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(PlatePrefabPath);
+            var plateObject = (GameObject)PrefabUtility.InstantiatePrefab(platePrefab, gameplay.transform);
+            plateObject.name = "PressurePlate_01";
             plateObject.transform.position = new Vector3(6, 0, 9);
-            var plate = plateObject.AddComponent<PressurePlate>();
-            plate.Surface = Cube("Surface", plateObject, new Vector3(6, .05f, 9), new Vector3(2.5f, .1f, 2.5f), yellow).GetComponent<Renderer>();
-            plate.InactiveMaterial = yellow; plate.ActiveMaterial = green;
+            var plate = plateObject.GetComponent<PressurePlate>();
             var doorObject = Node("Door_01", gameplay);
             doorObject.transform.position = new Vector3(0, 0, 14);
             var door = doorObject.AddComponent<DoorController>();

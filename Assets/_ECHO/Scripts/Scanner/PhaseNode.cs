@@ -26,6 +26,7 @@ namespace EchoGame
         public bool IsSignaling { get; private set; }
         public bool ActivatedThisStep { get; private set; }
         public bool HasActivated { get; private set; }
+        public float PulseVisibility { get; private set; }
         public IReadOnlyList<int> SignalingSources => signaling;
         public bool HasPlayerSignal => signaling.Contains(0);
         public bool HasEchoSignal { get { foreach (int id in signaling) if (id > 0) return true; return false; } }
@@ -78,9 +79,17 @@ namespace EchoGame
         }
         public void ResetNode()
         {
+            PulseVisibility = 0;
             sources.Clear(); signaling.Clear(); lost.Clear(); highlight = 0;
             IsDiscovered = !InitiallyHidden; IsSignaling = ActivatedThisStep = HasActivated = false; UpdateVisual();
             if (Presentation) Presentation.ResetPresentation(this);
+        }
+        public void SetPulseVisibility(float amount)
+        {
+            if (Mathf.Approximately(PulseVisibility, amount)) return;
+            PulseVisibility = amount;
+            UpdateVisual();
+            if (Presentation) Presentation.Refresh(this);
         }
         public float StrongestDiscoveryProgress
         {
@@ -93,7 +102,7 @@ namespace EchoGame
         void UpdateVisual()
         {
             if (!Visual) return;
-            Visual.enabled = IsDiscovered;
+            Visual.enabled = IsDiscovered || (!Presentation && PulseVisibility > .001f);
             Visual.sharedMaterial = IsSignaling ? ActiveMaterial : InitiallyHidden ? DiscoveredMaterial : InactiveMaterial;
         }
     }

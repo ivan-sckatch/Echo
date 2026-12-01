@@ -42,7 +42,13 @@ namespace EchoGame
         {
             EnsureInitialized(); Registry.Rebuild(Nodes); PlayerScanner.ResetScanner(); PlayerTarget = null;
             contributing.Clear(); foreach (var node in Nodes) node.ResetNode(); HideBeams(); PruneEchoVisuals();
-            if (TutorialHints && !introShown) { introShown = true; Cycles.Notify("Удерживайте ПКМ, чтобы активировать темпоральный сканер.", 9); }
+            if (TutorialHints && !introShown)
+            {
+                introShown = true;
+                Cycles.Notify(Game && Game.DiscoveryPulse
+                    ? "Q — обнаружить узлы и связи. Удерживайте ПКМ на узле, чтобы зарядить его."
+                    : "Удерживайте ПКМ, чтобы активировать темпоральный сканер.", 9);
+            }
         }
         void PruneEchoVisuals()
         {

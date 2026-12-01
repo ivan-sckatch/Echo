@@ -27,7 +27,7 @@ namespace EchoGame.Editor
             var g = GameObject.CreatePrimitive(PrimitiveType.Cube); g.name = name;
             Object.DestroyImmediate(g.GetComponent<Collider>()); g.transform.SetParent(parent, false);
             g.transform.localPosition = p; g.transform.localScale = s;
-            if (chamfer && (name == "Upper composite" || name == "Sliding armour" || name == "Moving tread"))
+            if (chamfer && (name == "Upper composite" || name == "Sliding armour"))
                 g.GetComponent<MeshFilter>().sharedMesh = chamfer;
             g.GetComponent<Renderer>().sharedMaterial = mats[material]; g.isStatic = true; return g;
         }
@@ -155,13 +155,6 @@ namespace EchoGame.Editor
                     Box(t, "Jamb", new Vector3(Mathf.Sign(x)*1.665f, 1.725f, 0), new Vector3(.37f, 3.45f, .8f), "WornMetal");
                     Box(t, "Guide rail", new Vector3(Mathf.Sign(x)*1.665f, 1.725f, -.43f), new Vector3(.065f, 3.30f, .08f), "Composite"); }
                 Box(t, "Header", new Vector3(0, 3.7f, 0), new Vector3(3.7f, .5f, .85f), "Graphite"); DoorFrameGeometry.FitLegacy(t); });
-            Module("PressurePlateVisual", t => {
-                Box(t, "Foundation", new Vector3(0, .04f, 0), new Vector3(2.5f, .08f, 2.5f), "Graphite");
-                var deck = Node("Deck", t); deck.transform.localPosition = Vector3.up * .145f;
-                Box(deck.transform, "Moving tread", Vector3.zero, new Vector3(2.13f, .045f, 2.13f), "WornMetal");
-                for (int i = -3; i <= 3; i++) Box(deck.transform, "Grip", new Vector3(i * .25f, .025f, 0), new Vector3(.025f, .008f, 1.75f), "Composite");
-                foreach (float x in new[] { -1.17f, 1.17f }) Box(t, "Signal", new Vector3(x, .09f, 0), new Vector3(.06f, .025f, 2.2f), "IdleAmber");
-                foreach (float z in new[] { -1.17f, 1.17f }) Box(t, "Signal", new Vector3(0, .09f, z), new Vector3(2.2f, .025f, .06f), "IdleAmber"); });
             Module("SignalLine", t => Box(t, "Signal", Vector3.zero, new Vector3(1, .012f, .06f), "IdleAmber"));
             Module("StatusIndicator", t => {
                 Box(t, "Status housing", Vector3.zero, new Vector3(2.6f, .26f, .09f), "Graphite");
@@ -241,9 +234,7 @@ namespace EchoGame.Editor
             foreach (string name in new[] { "Door instructions", "Plate label", "Exit label" }) {
                 var g = GameObject.Find(name); if (g) foreach (var r in g.GetComponentsInChildren<Renderer>()) r.enabled = false; }
             var plate = cycles.Puzzle.Plate; var door = cycles.Puzzle.Door;
-            plate.Surface.enabled = false;
-            var pv = Instance("PressurePlateVisual", mechanisms, plate.transform.position);
-            var adapter = pv.AddComponent<MechanismArt>(); adapter.Plate = plate; adapter.Door = door; adapter.Deck = pv.transform.Find("Deck");
+            var adapter = mechanisms.gameObject.AddComponent<MechanismArt>(); adapter.Plate = plate; adapter.Door = door;
             Instance("DoorFrame", mechanisms, door.transform.position);
             door.ClosedMaterial = mats["IdleAmber"]; door.OpenMaterial = mats["Green"]; door.Indicator.sharedMaterial = mats["IdleAmber"];
             door.Panel.GetComponent<Renderer>().sharedMaterial = mats["Graphite"];
@@ -259,15 +250,17 @@ namespace EchoGame.Editor
             adapter.Status = Label(mechanisms, "01 / LOCKED", new Vector3(0, 3.3f, 13.4f), .055f);
             Fit(adapter.Status, 1.8f, .18f);
             var signals = new List<Renderer>();
-            signals.AddRange(pv.GetComponentsInChildren<Renderer>().Where(r => r.name == "Signal"));
             signals.AddRange(indicator.GetComponentsInChildren<Renderer>().Where(r => r.name == "Signal"));
-            foreach (var segment in new[] { new Vector4(6, 9, 6, 12.6f), new Vector4(6, 12.6f, 1.85f, 12.6f), new Vector4(1.85f, 12.6f, 1.85f, 13.45f) }) {
+            var cables = new List<Renderer>();
+            var plateExit = plate.transform.TransformPoint(0, 0, plate.HalfExtents.z);
+            foreach (var segment in new[] { new Vector4(plateExit.x, plateExit.z, 6, 12.6f), new Vector4(6, 12.6f, 1.85f, 12.6f), new Vector4(1.85f, 12.6f, 1.85f, 13.45f) }) {
                 var a = new Vector3(segment.x, .035f, segment.y); var b = new Vector3(segment.z, .035f, segment.w);
                 var line = Instance("SignalLine", mechanisms, (a + b) * .5f, new Vector3(Vector3.Distance(a, b), 1, 1), Mathf.Abs(a.x - b.x) < .01f ? 90 : 0);
-                signals.AddRange(line.GetComponentsInChildren<Renderer>()); }
+                cables.Add(line.GetComponentInChildren<Renderer>()); }
             adapter.Signals = signals.ToArray(); adapter.Idle = mats["IdleAmber"]; adapter.Active = mats["Green"];
+            foreach (var cable in cables) cable.enabled = false;
+            ScanSceneAuthoring.Level01(cycles.Player, plate, door, cables.ToArray());
             foreach (var r in skin.GetComponentsInChildren<Renderer>()) r.gameObject.isStatic = false;
-            foreach (var r in adapter.Deck.GetComponentsInChildren<Renderer>()) r.gameObject.isStatic = false;
             // Exit remains the existing LevelCompletion trigger, with a distinct architectural frame.
             foreach (float x in new[] { -2.4f, 2.4f }) {
                 Box(arch, "Exit reveal", new Vector3(x, 1.7f, 22.7f), new Vector3(.2f, 3.4f, .5f), "Composite");

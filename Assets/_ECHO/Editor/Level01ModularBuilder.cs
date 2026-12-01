@@ -107,7 +107,7 @@ namespace EchoGame.Editor
             if (oldLighting)
                 foreach (Transform fixture in oldLighting.Cast<Transform>().ToArray())
                     if (!fixture.GetComponent<Volume>()) Object.DestroyImmediate(fixture.gameObject);
-            // Keep the plate, wiring and state adapter: there is no approved replacement for them.
+            // The plate prefab, wiring and state adapter are owned by the gameplay and art builders.
             var mechanisms = oldArt.Find("MechanismVisuals");
             foreach (Transform child in mechanisms.Cast<Transform>().ToArray())
                 if (PrefabUtility.GetCorrespondingObjectFromSource(child.gameObject) is GameObject source && AssetDatabase.GetAssetPath(source).EndsWith("/DoorFrame.prefab", StringComparison.Ordinal)) Object.DestroyImmediate(child.gameObject);

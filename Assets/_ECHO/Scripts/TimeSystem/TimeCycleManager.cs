@@ -170,7 +170,10 @@ namespace EchoGame
             RecordingStart = 0; RecordingEnd = 0; IsRecording = AutoStartRecording; HasFinishedRecording = false;
             recordedMechanism = false;
             if (IsRecording) Recorder.Begin(Player.Capture(0));
-            if (full && !Scanning && !TimedPuzzle && !PhysicsPuzzle) Notification?.Invoke("Доберитесь до выхода. R — завершить запись, T — повторить цикл, Tab — временная шкала.", 10);
+            if (full && !Scanning && !TimedPuzzle && !PhysicsPuzzle)
+                Notify(Game.DiscoveryPulse
+                    ? "Q — импульс сканера. R — завершить запись, T — повторить цикл, Tab — временная шкала."
+                    : "Доберитесь до выхода. R — завершить запись, T — повторить цикл, Tab — временная шкала.", 10);
             Game.SetState(GameState.Playing);
             CycleRestarted?.Invoke(); RecordingChanged?.Invoke();
         }

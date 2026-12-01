@@ -106,6 +106,62 @@ namespace EchoGame.Tests
             yield return Wait(4); Assert.That(puzzle.HiddenNode.IsDiscovered, Is.True);
             yield return Wait(1.2f); Assert.That(puzzle.HiddenNode.IsDiscovered, Is.False);
         }
+        [UnityTest] public IEnumerator PulseDetoursAroundTheHiddenNodeAndRespectsBothDoorways()
+        {
+            Time.timeScale = 1;
+            var effects = GameObject.Find("Discovery pulse effects").transform;
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            try
+            {
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.Q));
+                yield return null;
+                yield return null;
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                yield return new WaitForSeconds(.75f);
+                Assert.That(puzzle.HiddenNode.PulseVisibility, Is.Zero);
+                Assert.That(puzzle.HiddenNode.Visual.enabled, Is.False);
+                var wall = effects.Find("Discovery hexagons").GetComponent<Renderer>();
+                var properties = new MaterialPropertyBlock();
+                wall.GetPropertyBlock(properties);
+                var camouflage = properties.GetVectorArray("_Detours")[0];
+                Assert.That(camouflage.x, Is.EqualTo(puzzle.HiddenNode.transform.position.x));
+                Assert.That(camouflage.y, Is.EqualTo(puzzle.HiddenNode.transform.position.y));
+                Assert.That(camouflage.z, Is.GreaterThan(.6f));
+                Assert.That(camouflage.w, Is.EqualTo(4));
+                var firstLink = System.Array.Find(Object.FindObjectsByType<ScanCable>(FindObjectsSortMode.None),
+                    link => link.SignalSource == puzzle.FirstDoor);
+                var endpoint = firstLink.transform.TransformPoint(firstLink.Points[0]);
+                var cable = System.Array.Find(effects.GetComponentsInChildren<LineRenderer>(),
+                    line => line.GetPosition(0) == endpoint);
+                Assert.That(cable, Is.Not.Null);
+                Assert.That(cable.enabled, Is.True);
+                cable.GetPropertyBlock(properties);
+                Assert.That(properties.GetFloat("_Radius"), Is.GreaterThan(
+                    Vector2.Distance(new Vector2(c.Player.Feet.x, c.Player.Feet.z),
+                        new Vector2(endpoint.x, endpoint.z))));
+                Assert.That(puzzle.HiddenNode.HasActivated || puzzle.HiddenNode.IsDiscovered || puzzle.FirstDoorUnlocked, Is.False);
+                Assert.That(puzzle.HiddenNode.ActivationProgress(0), Is.Zero);
+                Assert.That(puzzle.NodeA.PulseVisibility + puzzle.NodeB.PulseVisibility, Is.Zero);
+                Assert.That(c.IsRecording, Is.True);
+
+                Aim(puzzle.HiddenNode);
+                yield return Scan(3.15f);
+                yield return Beam(false);
+                Assert.That(puzzle.HiddenNode.IsDiscovered, Is.True);
+                Assert.That(puzzle.FirstDoor.State, Is.EqualTo(DoorState.Open));
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.Q));
+                yield return null;
+                yield return null;
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                yield return new WaitForSeconds(1.3f);
+                Assert.That(puzzle.NodeA.PulseVisibility, Is.GreaterThan(.9f));
+                Assert.That(puzzle.NodeB.PulseVisibility, Is.GreaterThan(.9f));
+                Assert.That(effects.Find("Discovery room 3").GetComponent<Renderer>().enabled, Is.False);
+                c.Restart(false);
+                Assert.That(puzzle.HiddenNode.PulseVisibility + puzzle.NodeA.PulseVisibility + puzzle.NodeB.PulseVisibility, Is.Zero);
+            }
+            finally { InputSystem.RemoveDevice(keyboard); }
+        }
         [UnityTest] public IEnumerator OneScannerCannotHoldOpposingNodesOrOpenFinalDoor()
         {
             Place(new Vector3(0, .02f, 17)); Aim(puzzle.NodeA); yield return Scan(3);
