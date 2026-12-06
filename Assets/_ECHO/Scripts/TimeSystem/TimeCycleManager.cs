@@ -25,8 +25,9 @@ namespace EchoGame
         public Level04Controller SecurityPuzzle;
         public Level05Controller GeometryPuzzle;
         public Level06Controller PhysicsPuzzle;
+        public Level01Introduction Introduction;
         public MonoBehaviour[] CycleResettables = new MonoBehaviour[0];
-        public IResearchLevel ResearchLevel => TimedPuzzle ? (IResearchLevel)TimedPuzzle : SecurityPuzzle ? (IResearchLevel)SecurityPuzzle : GeometryPuzzle ? (IResearchLevel)GeometryPuzzle : PhysicsPuzzle;
+        public IResearchLevel ResearchLevel => Introduction ? (IResearchLevel)Introduction : TimedPuzzle ? (IResearchLevel)TimedPuzzle : SecurityPuzzle ? (IResearchLevel)SecurityPuzzle : GeometryPuzzle ? (IResearchLevel)GeometryPuzzle : PhysicsPuzzle;
         public bool IsResearch => ResearchLevel != null && ResearchLevel.IsResearch;
         public void MarkEchoUsed(int id) => usedEchoes.Add(id);
         readonly System.Collections.Generic.HashSet<int> usedEchoes = new System.Collections.Generic.HashSet<int>();
@@ -75,7 +76,7 @@ namespace EchoGame
                 Puzzle.Evaluate(Player, Echoes, dt);
                 foreach (var echo in Echoes.Echoes) if (echo.IsActive && Puzzle.Plate.Contains(echo.Feet)) usedEchoes.Add(echo.Id);
                 recordedMechanism |= IsRecording && Puzzle.Plate.Contains(Player.Feet);
-                if (!plateHint && Puzzle.Plate.IsActive) { plateHint = true; Notification?.Invoke("Платформа держит дверь открытой. Оставьте здесь своё Эхо.", 8); }
+                if (!Introduction && !plateHint && Puzzle.Plate.IsActive) { plateHint = true; Notification?.Invoke("Платформа держит дверь открытой. Оставьте здесь своё Эхо.", 8); }
             }
             if (GeometryPuzzle)
             {
@@ -133,7 +134,7 @@ namespace EchoGame
                 if (!GeometryPuzzle) Notification?.Invoke("Запись завершена. Начинается новый цикл.", 4);
             }
             Restart(false);
-            if (!GeometryPuzzle && !PhysicsPuzzle && !echoHint && Echoes.Echoes.Count > 0)
+            if (!Introduction && !GeometryPuzzle && !PhysicsPuzzle && !echoHint && Echoes.Echoes.Count > 0)
             { echoHint = true; Notification?.Invoke(TimedPuzzle ? "Эхо появится в начале сохранённого интервала и повторит нажатие F." : Scanning ? "Эхо воспроизводит ваш маршрут и применение сканера." : "Эхо повторяет ваш маршрут. Пока оно удерживает платформу, идите к выходу.", 9); }
         }
         public void Notify(string message, float seconds = 8) => Notification?.Invoke(message, seconds);
@@ -143,9 +144,10 @@ namespace EchoGame
             if (IsRecording) SaveAndRestart();
             else { RecordingStart = Elapsed; RecordingEnd = Elapsed; HasFinishedRecording = false; IsRecording = true; recordedMechanism = Puzzle && Puzzle.Plate.Contains(Player.Feet); Recorder.Begin(Player.Capture(Elapsed)); RecordingChanged?.Invoke(); }
         }
-        public void Restart(bool full, bool countCycle = true, bool resetCheckpoint = true)
+        public void Restart(bool full, bool countCycle = true, bool resetCheckpoint = true, bool enterResearch = false)
         {
             if (Game.State == GameState.ResettingCycle) return;
+            if (Introduction) Introduction.IsResearch = enterResearch;
             Game.SetState(GameState.ResettingCycle);
             if (full)
             {
@@ -166,15 +168,15 @@ namespace EchoGame
             Echoes.Evaluate(0);
             foreach (var echo in Echoes.Echoes) echo.ResetEvents();
             Physics.SyncTransforms();
-            if (Puzzle) Puzzle.Evaluate(Player, Echoes, 0);
-            RecordingStart = 0; RecordingEnd = 0; IsRecording = AutoStartRecording; HasFinishedRecording = false;
+            if (Puzzle && !enterResearch) Puzzle.Evaluate(Player, Echoes, 0);
+            RecordingStart = 0; RecordingEnd = 0; IsRecording = !enterResearch && AutoStartRecording; HasFinishedRecording = false;
             recordedMechanism = false;
             if (IsRecording) Recorder.Begin(Player.Capture(0));
-            if (full && !Scanning && !TimedPuzzle && !PhysicsPuzzle)
+            if (full && !Introduction && !Scanning && !TimedPuzzle && !PhysicsPuzzle)
                 Notify(Game.DiscoveryPulse
                     ? "Q — импульс сканера. R — завершить запись, T — повторить цикл, Tab — временная шкала."
                     : "Доберитесь до выхода. R — завершить запись, T — повторить цикл, Tab — временная шкала.", 10);
-            Game.SetState(GameState.Playing);
+            Game.SetState(enterResearch ? GameState.Research : GameState.Playing);
             CycleRestarted?.Invoke(); RecordingChanged?.Invoke();
         }
     }

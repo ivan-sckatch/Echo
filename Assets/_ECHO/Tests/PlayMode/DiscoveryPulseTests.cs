@@ -100,6 +100,7 @@ namespace EchoGame.Tests
             yield return SceneManager.LoadSceneAsync("Level_01");
             yield return null;
             var game = Object.FindAnyObjectByType<GameManager>();
+            game.Cycles.Introduction.StartCycle();
             var pulse = game.DiscoveryPulse;
             var plate = game.Cycles.Puzzle.Plate;
             var door = game.Cycles.Puzzle.Door;
@@ -165,6 +166,7 @@ namespace EchoGame.Tests
             yield return SceneManager.LoadSceneAsync("Level_01");
             yield return null;
             var game = Object.FindAnyObjectByType<GameManager>();
+            game.Cycles.Introduction.StartCycle();
             var board = game.Cycles.Puzzle;
             Vector3 feet = board.Plate.transform.position;
             game.Cycles.Echoes.Add(new EchoRecording(new List<EchoFrame>
@@ -174,6 +176,8 @@ namespace EchoGame.Tests
             }));
             yield return new WaitForSeconds(.55f);
             Assert.That(board.Door.State, Is.EqualTo(DoorState.Open));
+            var cable = Object.FindAnyObjectByType<ScanCable>();
+            Assert.That(cable.Segments.All(segment => !segment.enabled), Is.True);
 
             var keyboard = InputSystem.AddDevice<Keyboard>();
             try
@@ -189,12 +193,17 @@ namespace EchoGame.Tests
                 Assert.That(threshold.enabled || nextRoom.enabled, Is.False);
                 yield return new WaitForSeconds(.6f);
                 Assert.That(threshold.enabled && nextRoom.enabled, Is.True);
+                var tint = new MaterialPropertyBlock();
+                var signal = cable.Segments.First(segment => segment.enabled);
+                signal.GetPropertyBlock(tint);
+                Assert.That(tint.GetColor("_Tint").g, Is.GreaterThan(tint.GetColor("_Tint").b));
                 Assert.That(threshold.sharedMaterial, Is.SameAs(nextRoom.sharedMaterial));
                 var grid = nextRoom.GetComponent<MeshFilter>().sharedMesh;
                 Assert.That(grid.bounds.min.z, Is.GreaterThan(board.Door.transform.position.z));
                 Assert.That(grid.bounds.size.y, Is.GreaterThan(3.8f));
                 game.Cycles.Restart(false);
                 Assert.That(threshold.enabled || nextRoom.enabled, Is.False);
+                Assert.That(cable.Segments.All(segment => !segment.enabled), Is.True);
             }
             finally
             {

@@ -470,10 +470,11 @@ namespace EchoGame
 
         Mesh BuildHexagons(Bounds room, bool floorOnly = false)
         {
-            const float hexRadius = .31f, inset = .05f;
+            const float hexRadius = .31f, outerRadius = hexRadius - .012f, inset = .05f;
             float dx = hexRadius * 1.5f, dz = hexRadius * Mathf.Sqrt(3);
             var vertices = new List<Vector3>();
             var uv = new List<Vector2>();
+            var hexCenters = new List<Vector4>();
             var indices = new List<int>();
             Vector3 low = room.min, high = room.max, size = room.size;
             AddSurface(low + Vector3.up * FloorOffset, Vector3.right, Vector3.forward, size.x, size.z, 0);
@@ -491,6 +492,7 @@ namespace EchoGame
             var mesh = new Mesh { name = "Discovery room grid", indexFormat = IndexFormat.UInt32 };
             mesh.SetVertices(vertices);
             mesh.SetUVs(0, uv);
+            mesh.SetUVs(1, hexCenters);
             mesh.SetTriangles(indices, 0);
             return mesh;
 
@@ -501,13 +503,17 @@ namespace EchoGame
                 for (int y = 0; y <= rows; y++)
                 {
                     var center = new Vector2(dx * x, dz * (y + .5f * (x & 1)));
+                    Vector3 centerPosition = corner + across * center.x + up * center.y;
+                    var hexCenter = new Vector4(centerPosition.x, centerPosition.y, centerPosition.z, outerRadius);
                     int first = vertices.Count;
                     for (int side = 0; side < 6; side++)
                     {
                         float angle = side * Mathf.PI / 3;
                         var direction = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
-                        AddVertex(center + direction * (hexRadius - .012f), 0);
-                        AddVertex(center + direction * (hexRadius - .012f - inset), 1);
+                        AddVertex(center + direction * outerRadius, 0);
+                        AddVertex(center + direction * (outerRadius - inset), 1);
+                        hexCenters.Add(hexCenter);
+                        hexCenters.Add(hexCenter);
                         int a = first + 2 * side, b = first + 2 * ((side + 1) % 6);
                         indices.Add(a); indices.Add(b); indices.Add(a + 1);
                         indices.Add(a + 1); indices.Add(b); indices.Add(b + 1);

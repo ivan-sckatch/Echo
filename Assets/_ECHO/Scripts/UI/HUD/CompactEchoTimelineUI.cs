@@ -16,6 +16,7 @@ namespace EchoGame.UI
         readonly List<Image> lanes = new List<Image>();
         readonly Dictionary<int, Image> bars = new Dictionary<int, Image>();
         readonly Dictionary<int, List<Image>> fragmentBars = new Dictionary<int, List<Image>>();
+        readonly Dictionary<int, List<Image>> plateBars = new Dictionary<int, List<Image>>();
         List<EchoLaneLayout.Placement> layout = new List<EchoLaneLayout.Placement>();
         string signature;
         RecordingRejection rejection;
@@ -31,6 +32,10 @@ namespace EchoGame.UI
             var key = new StringBuilder();
             foreach (var e in data.Echoes) key.Append(e.Id).Append('/').Append(e.Start.ToString("R")).Append('/').Append(e.End.ToString("R")).Append(';');
             foreach (var e in data.Echoes) if (e.Windows != null) foreach (var w in e.Windows) key.Append(w.x.ToString("R")).Append(':').Append(w.y.ToString("R")).Append(';');
+            foreach (var echo in data.Echoes)
+                if (echo.Intervals != null)
+                    foreach (var interval in echo.Intervals)
+                        if (interval.HoldingPlate) key.Append(echo.Id).Append('P').Append(interval.Start.ToString("R")).Append(':').Append(interval.End.ToString("R")).Append(';');
             string next = key.ToString();
             if (signature != next)
             {
@@ -40,7 +45,7 @@ namespace EchoGame.UI
                 foreach (var p in layout) { LaneCount = Mathf.Max(LaneCount, p.Lane + 1); live.Add(p.Echo.Id); }
                 var removed = new List<int>();
                 foreach (var id in bars.Keys) if (!live.Contains(id)) removed.Add(id);
-                foreach (var id in removed) { Destroy(bars[id].gameObject); bars.Remove(id); fragmentBars.Remove(id); }
+                foreach (var id in removed) { Destroy(bars[id].gameObject); bars.Remove(id); fragmentBars.Remove(id); plateBars.Remove(id); }
                 while (lanes.Count < LaneCount) lanes.Add(Instantiate(SegmentPrefab, transform));
                 for (int i = 0; i < lanes.Count; i++)
                 {
@@ -66,6 +71,7 @@ namespace EchoGame.UI
                     var windows = p.Echo.Windows;
                     var label = bars[p.Echo.Id].GetComponentInChildren<TMP_Text>();
                     label.rectTransform.anchorMax = Vector2.one;
+                    DrawPlateIntervals(p.Echo, bars[p.Echo.Id]);
                     if (windows == null || windows.Count < 2) continue;
                     float span = Mathf.Max(.001f, p.Echo.End - p.Echo.Start);
                     foreach (var window in windows)
@@ -113,6 +119,26 @@ namespace EchoGame.UI
             Player.Marker.sizeDelta = new Vector2(2, 0); Player.Marker.anchoredPosition = Vector2.zero;
             Player.Marker.gameObject.SetActive(!data.IsResearch);
             Player.Marker.SetAsLastSibling();
+        }
+        void DrawPlateIntervals(EchoUIData echo, Image bar)
+        {
+            if (plateBars.TryGetValue(echo.Id, out var previous))
+                foreach (var mark in previous) Destroy(mark.gameObject);
+            var marks = new List<Image>();
+            plateBars[echo.Id] = marks;
+            if (echo.Intervals == null || echo.End <= echo.Start) return;
+            float span = echo.End - echo.Start;
+            foreach (var interval in echo.Intervals)
+            {
+                if (!interval.HoldingPlate) continue;
+                var mark = Instantiate(SegmentPrefab, bar.transform);
+                mark.name = "Recorded plate contact";
+                mark.color = UITheme.PlateSignal;
+                mark.rectTransform.anchorMin = new Vector2((interval.Start - echo.Start) / span, 0);
+                mark.rectTransform.anchorMax = new Vector2((interval.End - echo.Start) / span, .3f);
+                mark.rectTransform.offsetMin = mark.rectTransform.offsetMax = Vector2.zero;
+                marks.Add(mark);
+            }
         }
         void Update() { if (Conflict && Conflict.gameObject.activeSelf && Time.unscaledTime >= conflictUntil) Conflict.gameObject.SetActive(false); }
     }

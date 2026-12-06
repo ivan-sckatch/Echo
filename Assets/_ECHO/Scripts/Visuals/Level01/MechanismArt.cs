@@ -18,7 +18,7 @@ namespace EchoGame.Visuals
             bool active = Plate.IsActive;
             if (Deck) Deck.localPosition = Vector3.Lerp(Deck.localPosition,
                 new Vector3(0, active ? .104f : .145f, 0), 1 - Mathf.Exp(-12 * Time.deltaTime));
-            if (previous != active)
+            if (Signals != null && previous != active)
             {
                 foreach (var signal in Signals) if (signal) signal.sharedMaterial = active ? Active : Idle;
                 previous = active;

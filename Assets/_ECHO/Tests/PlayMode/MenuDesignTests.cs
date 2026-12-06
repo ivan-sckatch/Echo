@@ -42,6 +42,7 @@ namespace EchoGame.Tests
                     int index = System.Array.IndexOf(new[] { "Level_01", "Level_02", "Level_03", "Level_04", "Level_05_Soglasie", "Level_06" }, scene);
                     buttons[index].onClick.Invoke(); yield return null; yield return null;
                     Assert.That(SceneManager.GetActiveScene().name, Is.EqualTo(scene));
+                    if (index == 0) Assert.That(Object.FindAnyObjectByType<GameManager>().State, Is.EqualTo(GameState.Research));
                 }
             }
             finally { UISettingsManager.Save(JsonUtility.FromJson<UISettingsData>(original), false); Time.timeScale = 1; }

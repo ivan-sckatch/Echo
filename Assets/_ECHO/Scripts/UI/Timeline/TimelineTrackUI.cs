@@ -19,10 +19,11 @@ namespace EchoGame.UI
             foreach (var segment in segments) Destroy(segment.gameObject); segments.Clear();
             foreach (var action in actions)
             {
-                var segment = Instantiate(SegmentPrefab, Lane); segment.color = action.Scanning ? UITheme.Amber : action.Moving ? color : new Color(color.r, color.g, color.b, .35f);
+                var segment = Instantiate(SegmentPrefab, Lane);
+                segment.color = action.HoldingPlate ? UITheme.PlateSignal : action.Scanning ? UITheme.Amber : action.Moving ? color : new Color(color.r, color.g, color.b, .35f);
                 var rect = segment.rectTransform;
-                rect.anchorMin = new Vector2(Mathf.Clamp01(action.Start / duration), action.Scanning ? .65f : .15f);
-                rect.anchorMax = new Vector2(Mathf.Clamp01(action.End / duration), action.Scanning ? 1f : .85f);
+                rect.anchorMin = new Vector2(Mathf.Clamp01(action.Start / duration), action.HoldingPlate ? 0f : action.Scanning ? .65f : .15f);
+                rect.anchorMax = new Vector2(Mathf.Clamp01(action.End / duration), action.HoldingPlate ? .25f : action.Scanning ? 1f : .85f);
                 rect.offsetMin = new Vector2(1, 0); rect.offsetMax = new Vector2(-1, 0);
                 segments.Add(segment);
             }

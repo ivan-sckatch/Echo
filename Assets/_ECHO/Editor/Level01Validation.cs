@@ -172,6 +172,8 @@ namespace EchoGame.Editor
             public void RunFinished(ITestResultAdaptor result)
             {
                 string name = SessionState.GetString("EchoTestReport", "Tests");
+                if (name == "Tests" && Application.isBatchMode &&
+                    System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-testResults") >= 0) return;
                 if(name=="WallWear03")
                 {
                     Directory.CreateDirectory(EchoWallWearBuilder.Reports);

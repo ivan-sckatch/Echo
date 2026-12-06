@@ -78,7 +78,7 @@ namespace EchoGame.Editor
             var exit = exitObject.AddComponent<LevelCompletion>();
             Cube("Exit pad", exitObject, new Vector3(0, .025f, 20), new Vector3(4, .05f, 3), green);
             Sign("Door instructions", gameplay, new Vector3(-5.5f, 2.15f, 13.57f), "ECHO / 01\nПЕРВЫЙ\nОТГОЛОСОК", Color.white, new Vector2(6.8f, 2.6f));
-            Sign("Plate label", gameplay, new Vector3(6, 2.1f, 11), "ПЛАТФОРМА\nR — СОЗДАТЬ ЭХО", new Color(1, .86f, .35f), new Vector2(5.2f, 1.6f));
+            Sign("Plate label", gameplay, new Vector3(6, 2.1f, 11), "ПЛАТФОРМА", new Color(1, .86f, .35f), new Vector2(5.2f, 1.6f));
             Sign("Exit label", gameplay, new Vector3(0, 2, 23.57f), "ВЫХОД", new Color(.5f, 1, .65f), new Vector2(4, 1.3f));
             var template = Node("Echo");
             var playback = template.AddComponent<EchoPlayback>();
@@ -104,6 +104,8 @@ namespace EchoGame.Editor
             game.Cycles = cycles;
             cycles.Game = game; cycles.Player = player; cycles.Spawn = spawn; cycles.Recorder = recorder;
             cycles.Echoes = echoes; cycles.Puzzle = puzzle; cycles.Exit = exit; cycles.UI = ui;
+            cycles.Introduction = cycles.gameObject.AddComponent<Level01Introduction>();
+            cycles.Introduction.Cycles = cycles;
             cycles.UI = EchoUIBuilder.Install(game, cycles);
             DoorFrameGeometry.FitStructuralReveals(scene);
             EditorSceneManager.SaveScene(scene, ScenePath);

@@ -34,6 +34,13 @@ namespace EchoGame
         {
             var k = Keyboard.current;
             if (k == null) return;
+            bool fullReset = k.rKey.wasPressedThisFrame && (k.leftShiftKey.isPressed || k.rightShiftKey.isPressed);
+            if (Cycles.Introduction && (State == GameState.Playing || State == GameState.Research) &&
+                (fullReset || k.backspaceKey.wasPressedThisFrame))
+            {
+                Cycles.Introduction.EnterResearch();
+                return;
+            }
             if (Cycles.ResearchLevel != null)
             {
                 if (State == GameState.Research && k.rKey.wasPressedThisFrame)
@@ -60,9 +67,9 @@ namespace EchoGame
             if (pulsePressed && (State == GameState.Playing || State == GameState.Research) && !Cycles.Player.Immobilized)
                 DiscoveryPulse.Emit(Cycles.Player);
             if (State != GameState.Playing) return;
-            if (k.rKey.wasPressedThisFrame && (k.leftShiftKey.isPressed || k.rightShiftKey.isPressed)) Cycles.Restart(true, resetCheckpoint: false);
+            if (fullReset) Cycles.Restart(true, resetCheckpoint: false);
             else if (k.tKey.wasPressedThisFrame) Cycles.Restart(false);
-            else if (k.rKey.wasPressedThisFrame || (!DiscoveryPulse && k.qKey.wasPressedThisFrame)) Cycles.ToggleRecording();
+            else if (k.rKey.wasPressedThisFrame || (!Cycles.Introduction && !DiscoveryPulse && k.qKey.wasPressedThisFrame)) Cycles.ToggleRecording();
             if (k.fKey.wasPressedThisFrame && Interaction) Interaction.TryInteract();
             if (State == GameState.Playing) Cycles.Player.Look();
         }
@@ -86,7 +93,11 @@ namespace EchoGame
             else if (State == GameState.Paused) Resume();
         }
         public void Resume() { if (State == GameState.Timeline) SetState(Cycles.IsResearch ? GameState.Research : GameState.Playing); else if (State == GameState.Paused) SetState(resumeState); }
-        public void Replay() => Cycles.Restart(true);
+        public void Replay()
+        {
+            if (Cycles.Introduction) Cycles.Introduction.EnterResearch();
+            else Cycles.Restart(true);
+        }
         public void EndSession() { Time.timeScale = 1; Cursor.lockState = CursorLockMode.None; Cursor.visible = true; }
         void OnDestroy() => EndSession();
     }

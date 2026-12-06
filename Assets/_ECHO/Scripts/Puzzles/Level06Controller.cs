@@ -83,15 +83,13 @@ namespace EchoGame
             if (Checkpoints)
             {
                 Checkpoints.Tick(dt);
-                if (Checkpoints.ContainsNext(Cycles.Player.Feet))
+                var feet = Cycles.Player.Feet;
+                if (ActiveCheckpoint == 0 && Checkpoints.ContainsNext(feet))
                 {
-                    if (ActiveCheckpoint == 0 && TutorialPlate.IsActive && !Carry.IsHeld)
-                    {
-                        savedCubePosition = Cube.Body.position; savedCubeRotation = Cube.Body.rotation;
-                        Checkpoints.TryActivate(1, true);
-                    }
-                    else if (ActiveCheckpoint == 1) Checkpoints.TryActivate(2, true);
+                    savedCubePosition = Cube.Body.position;
+                    savedCubeRotation = Cube.Body.rotation;
                 }
+                Checkpoints.TryActivateNext(feet);
             }
         }
         public void Replay(EchoPlayback echo, RecordedInteraction action)

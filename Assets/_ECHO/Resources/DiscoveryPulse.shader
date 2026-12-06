@@ -44,14 +44,63 @@ Shader "ECHO/Discovery Pulse"
                 float4 positionCS : SV_POSITION;
                 float3 positionWS : TEXCOORD0;
                 float2 grid : TEXCOORD1;
+                nointerpolation float detourContact : TEXCOORD2;
             };
 
-            Varyings Vert(float3 positionOS : POSITION, float2 uv : TEXCOORD0)
+            float DetourMargin(float2 wallPosition, float4 detour)
+            {
+                float2 offset = (wallPosition - detour.xy) / detour.z;
+                return length(offset * offset) - 1;
+            }
+
+            float HexTouchesDetour(float2 center, float radius, float4 detour)
+            {
+                if (any(abs(center - detour.xy) > detour.z + radius)) return 0;
+
+                // Test each side of the hexagon against the same mask used to cut the gap.
+                for (int side = 0; side < 6; side++)
+                {
+                    float angle = side * PI / 3;
+                    float2 a = center + radius * float2(cos(angle), sin(angle));
+                    float2 b = center + radius * float2(cos(angle + PI / 3), sin(angle + PI / 3));
+                    float2 edge = b - a;
+                    // The fourth-power distance to the mask center is convex along an edge.
+                    // Find its minimum by following the sign of its derivative.
+                    float lo = 0, hi = 1;
+                    [unroll]
+                    for (int stepIndex = 0; stepIndex < 7; stepIndex++)
+                    {
+                        float t = (lo + hi) * .5;
+                        float2 p = a + edge * t - detour.xy;
+                        if (dot(p * p * p, edge) < 0) lo = t;
+                        else hi = t;
+                    }
+                    if (DetourMargin(a + edge * ((lo + hi) * .5), detour) <= 0 ||
+                        DetourMargin(a, detour) <= 0) return 1;
+                }
+                return 0;
+            }
+
+            Varyings Vert(float3 positionOS : POSITION, float2 uv : TEXCOORD0, float4 hex : TEXCOORD1)
             {
                 Varyings output;
                 output.positionWS = TransformObjectToWorld(positionOS);
                 output.positionCS = TransformWorldToHClip(output.positionWS);
                 output.grid = uv;
+                output.detourContact = 0;
+                if (_Mode > .5 && _Mode < 1.5 && hex.w > 0)
+                {
+                    float3 center = TransformObjectToWorld(hex.xyz);
+                    float2 wallCenter = float2(uv.y < 2.5 ? center.z : center.x, center.y);
+                    for (int d = 0; d < (int)_DetourCount; d++)
+                    {
+                        float4 detour = _Detours[d];
+                        if (abs(uv.y - detour.w) >= .5) continue;
+                        if (HexTouchesDetour(wallCenter, hex.w, detour) == 0) continue;
+                        output.detourContact = 1;
+                        break;
+                    }
+                }
                 return output;
             }
 
@@ -118,9 +167,7 @@ Shader "ECHO/Discovery Pulse"
                     {
                         float4 detour = _Detours[d];
                         if (abs(input.grid.y - detour.w) >= .5) continue;
-                        float2 delta = abs(float2(across, input.positionWS.y) - detour.xy);
-                        float2 corner = delta / detour.z;
-                        float margin = length(corner * corner) - 1;
+                        float margin = DetourMargin(float2(across, input.positionWS.y), detour);
                         clip(margin);
                         // Lag near the boundary so the front curls around the empty patch.
                         float bend = 1 - smoothstep(0, 2.4, margin);
@@ -130,7 +177,7 @@ Shader "ECHO/Discovery Pulse"
                     float trail = _Radius - arrival;
                     float edge = smoothstep(0, .26, input.grid.x) * (1 - smoothstep(.74, 1, input.grid.x));
                     tint.a *= edge * smoothstep(-.1, .28, trail) * (1 - smoothstep(.35, 2.15, trail));
-                    tint.rgb *= 1 + rim;
+                    tint.rgb = lerp(tint.rgb, half3(1, .045, .045), input.detourContact) * (1 + rim);
                 }
                 return tint;
             }

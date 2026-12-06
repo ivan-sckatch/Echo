@@ -98,7 +98,7 @@ namespace EchoGame
             foreach (var t in Terminals) t.Refresh();
             ExitDoor.SetCommand(CanExit); ExitDoor.Tick(dt, Cycles.Player.Feet);
             Checkpoints.Tick(dt); Refresh();
-            if (Checkpoints.ContainsNext(Cycles.Player.Feet)) Checkpoints.TryActivate(ActiveSection + 1, ActiveSection == 0 && LowerReady);
+            Checkpoints.TryActivateNext(Cycles.Player.Feet);
         }
         void Refresh()
         {

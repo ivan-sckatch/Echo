@@ -11,7 +11,7 @@ namespace EchoGame.UI
         public void Apply(UISnapshot data)
         {
             bool recording = data.Recording == RecordingState.Recording && !data.IsResearch;
-            Status.text = recording ? "● ЗАПИСЬ" : "";
+            Status.text = recording ? (data.ShowIntroductionControls ? "● ЗАПИСЬ   ·   R — сохранить Эхо" : "● ЗАПИСЬ") : "";
             Elapsed.text = recording ? $"{Mathf.Max(0, data.RecordEnd - data.RecordStart):0.0} с" : "";
             var rect = Progress.Fill.rectTransform;
             float duration = Mathf.Max(.001f, data.Duration);

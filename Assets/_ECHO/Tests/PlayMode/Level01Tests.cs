@@ -1,5 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
+using EchoGame.UI;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -54,6 +56,7 @@ namespace EchoGame.Tests
         }
         [UnityTest] public IEnumerator CannotPassDoorAloneButOneEchoSolvesLevel()
         {
+            c.Introduction.StartCycle();
             yield return Walk(new Vector3(6, 0, 9));
             yield return WaitSeconds(.5f);
             Assert.That(c.Puzzle.Plate.IsActive, Is.True);
@@ -80,6 +83,7 @@ namespace EchoGame.Tests
         }
         [UnityTest] public IEnumerator TenCyclesLimitResetPauseAndExpiry()
         {
+            c.Introduction.StartCycle();
             for (int i = 0; i < 10; i++)
             {
                 yield return Walk(new Vector3(2, 0, 3));
@@ -116,6 +120,7 @@ namespace EchoGame.Tests
         }
         [UnityTest] public IEnumerator AutoTimeoutAndSingleEchoReplacement()
         {
+            c.Introduction.StartCycle();
             var record = new EchoRecording(new List<EchoFrame> { new EchoFrame(0, new Vector3(6, .1f, 9), 0, 0), new EchoFrame(2, new Vector3(6, .1f, 9), 0, 0) });
             c.Echoes.Add(record); var replaced = c.Echoes.Echoes[0]; c.Echoes.Add(record);
             Assert.That(c.Echoes.Echoes.Count, Is.EqualTo(1));
@@ -134,6 +139,7 @@ namespace EchoGame.Tests
         }
         [UnityTest] public IEnumerator KeyboardMovementJumpAndCycleCommands()
         {
+            c.Introduction.StartCycle();
             var keyboard = InputSystem.AddDevice<Keyboard>();
             try
             {
@@ -168,6 +174,7 @@ namespace EchoGame.Tests
                 InputSystem.QueueStateEvent(keyboard, new KeyboardState()); yield return null;
                 InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.LeftShift, Key.R)); yield return null; yield return null;
                 Assert.That(c.Echoes.Echoes.Count, Is.Zero);
+                Assert.That(c.Game.State, Is.EqualTo(GameState.Research));
                 Assert.That(c.Player.Feet.z, Is.EqualTo(2).Within(.1f));
                 var controller = c.Player.GetComponent<CharacterController>();
                 controller.Move(Vector3.right * 30);
@@ -176,6 +183,103 @@ namespace EchoGame.Tests
                 Assert.That(c.Player.Feet.y, Is.LessThan(2.3f), "Ceiling must prevent jumping over walls");
             }
             finally { InputSystem.RemoveDevice(keyboard); }
+        }
+
+        [UnityTest] public IEnumerator IntroductionKeepsTimeStoppedAndRecordsPlateContact()
+        {
+            var bridge = Object.FindAnyObjectByType<UIEventBridge>();
+            var ui = Object.FindAnyObjectByType<UIManager>();
+            var cable = Object.FindAnyObjectByType<ScanCable>();
+            var plate = c.Puzzle.Plate;
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            try
+            {
+                Assert.That(c.Game.State, Is.EqualTo(GameState.Research));
+                Assert.That(ui.HUD.Timer.Clock.text, Is.EqualTo("ИССЛЕДОВАНИЕ"));
+                Assert.That(ui.HUD.Timer.Cycle.text, Does.Contain("Q — сканировать").And.Contain("R — начать запись"));
+                var controller = c.Player.GetComponent<CharacterController>();
+                controller.Move(plate.transform.position - c.Player.Feet);
+                yield return WaitSeconds(.3f);
+                Assert.That(plate.Contains(c.Player.Feet), Is.True);
+                Assert.That(plate.IsActive || c.Puzzle.Door.Command || c.IsRecording, Is.False);
+                Assert.That(c.Elapsed, Is.Zero);
+                Assert.That(c.CycleNumber, Is.Zero);
+                Assert.That(cable.Segments.All(segment => !segment.enabled), Is.True);
+                yield return Press(keyboard, Key.Q);
+                yield return WaitSeconds(.7f);
+                Assert.That(cable.Segments.Any(segment => segment.enabled), Is.True);
+                yield return Press(keyboard, Key.Tab);
+                Assert.That(c.Game.State, Is.EqualTo(GameState.Timeline));
+                yield return Press(keyboard, Key.Tab);
+                Assert.That(c.Game.State, Is.EqualTo(GameState.Research));
+                yield return Press(keyboard, Key.Escape);
+                Assert.That(c.Game.State, Is.EqualTo(GameState.Paused));
+                ui.Pause.Restart.onClick.Invoke();
+                Assert.That(c.Game.State, Is.EqualTo(GameState.Research));
+                Assert.That(c.Elapsed, Is.Zero);
+                Assert.That(cable.Segments.All(segment => !segment.enabled), Is.True);
+                yield return Press(keyboard, Key.R);
+                Assert.That(c.Game.State, Is.EqualTo(GameState.Playing));
+                Assert.That(c.IsRecording, Is.True);
+                Assert.That(c.CycleNumber, Is.EqualTo(1));
+                Assert.That(c.Player.Feet.z, Is.EqualTo(c.Spawn.position.z).Within(.1f));
+                Assert.That(ui.HUD.Recording.Status.text, Does.Contain("R — сохранить Эхо"));
+
+                yield return Walk(plate.transform.position);
+                yield return WaitSeconds(.5f);
+                Assert.That(plate.IsActive, Is.True);
+                Assert.That(cable.Segments.All(segment => !segment.enabled), Is.True);
+                yield return Press(keyboard, Key.Q);
+                yield return WaitSeconds(.5f);
+                Assert.That(cable.Segments.Any(segment => segment.enabled), Is.True);
+                yield return Press(keyboard, Key.R);
+                var intervals = bridge.Current.Echoes.Single().Intervals.Where(interval => interval.HoldingPlate).ToArray();
+                Assert.That(intervals.Length, Is.EqualTo(1));
+                Assert.That(intervals[0].Start, Is.GreaterThan(0));
+                Assert.That(intervals[0].End, Is.EqualTo(c.Echoes.Echoes[0].Recording.EndTime));
+                Assert.That(ui.HUD.Schedule.GetComponentsInChildren<Transform>().Any(mark => mark.name == "Recorded plate contact"), Is.True);
+                Assert.That(cable.Segments.All(segment => !segment.enabled), Is.True);
+                yield return WaitSeconds(intervals[0].End + .5f);
+                Assert.That(c.Echoes.Echoes[0].IsActive || plate.IsActive, Is.False);
+                Assert.That(c.Puzzle.Door.State, Is.EqualTo(DoorState.Closed));
+                yield return Press(keyboard, Key.Backspace);
+                Assert.That(c.Game.State, Is.EqualTo(GameState.Research));
+                Assert.That(c.Echoes.Echoes, Is.Empty);
+            }
+            finally { InputSystem.RemoveDevice(keyboard); }
+        }
+
+        [UnityTest] public IEnumerator ExitCountsOnTheSameStepTheRecordingAndCycleExpire()
+        {
+            c.Introduction.StartCycle();
+            Time.timeScale = 1;
+            c.Duration = Time.fixedDeltaTime;
+            var exitPosition = c.Exit.transform.position;
+            var controller = c.Player.GetComponent<CharacterController>();
+            controller.enabled = false;
+            controller.transform.position = exitPosition;
+            controller.enabled = true;
+            c.Echoes.Add(new EchoRecording(new List<EchoFrame>
+            {
+                new EchoFrame(0, c.Puzzle.Plate.transform.position, 0, 0),
+                new EchoFrame(c.Duration, c.Puzzle.Plate.transform.position, 0, 0)
+            }));
+            yield return Step;
+            Assert.That(c.Game.State, Is.EqualTo(GameState.LevelCompleted));
+            Assert.That(c.Elapsed, Is.EqualTo(c.Duration));
+            Assert.That(c.Echoes.Echoes[0].IsActive, Is.False);
+            Object.FindAnyObjectByType<UIManager>().Complete.Replay.onClick.Invoke();
+            Assert.That(c.Game.State, Is.EqualTo(GameState.Research));
+            Assert.That(c.Echoes.Echoes, Is.Empty);
+        }
+
+        static IEnumerator Press(Keyboard keyboard, Key key)
+        {
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState(key));
+            yield return null;
+            yield return null;
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+            yield return null;
         }
     }
 }

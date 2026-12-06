@@ -156,9 +156,6 @@ namespace EchoGame.Editor
                     Box(t, "Guide rail", new Vector3(Mathf.Sign(x)*1.665f, 1.725f, -.43f), new Vector3(.065f, 3.30f, .08f), "Composite"); }
                 Box(t, "Header", new Vector3(0, 3.7f, 0), new Vector3(3.7f, .5f, .85f), "Graphite"); DoorFrameGeometry.FitLegacy(t); });
             Module("SignalLine", t => Box(t, "Signal", Vector3.zero, new Vector3(1, .012f, .06f), "IdleAmber"));
-            Module("StatusIndicator", t => {
-                Box(t, "Status housing", Vector3.zero, new Vector3(2.6f, .26f, .09f), "Graphite");
-                for (int i = -3; i <= 3; i++) Box(t, "Signal", new Vector3(i * .34f, 0, -.06f), new Vector3(.26f, .1f, .025f), "IdleAmber"); });
             Module("WallSign", t => {
                 Box(t, "Enclosure", Vector3.zero, new Vector3(3.6f, 1.2f, .1f), "Graphite");
                 Box(t, "Screen", new Vector3(0, 0, -.06f), new Vector3(3.4f, 1.02f, .025f), "Screen");
@@ -188,7 +185,8 @@ namespace EchoGame.Editor
             var signs = Node("Signs", root).transform; var mechanisms = Node("MechanismVisuals", root).transform;
             Node("VFX", root); Node("EnvironmentAudio", root);
             // Existing structural geometry and physics remain in place.
-            foreach (var r in GameObject.Find("_Environment").GetComponentsInChildren<Renderer>())
+            var environment = GameObject.Find("_Environment").transform;
+            foreach (var r in environment.GetComponentsInChildren<Renderer>())
                 r.sharedMaterial = mats[r.name == "Floor" ? "Graphite" : "Concrete"];
             for (int x = -9; x <= 9; x += 2) for (int z = 1; z <= 23; z += 2)
                 Instance("FloorPanel", floor, new Vector3(x, .008f, z));
@@ -246,20 +244,17 @@ namespace EchoGame.Editor
                 for (int row = 0; row < 4; row++) foreach (float x in new[] { -.73f, .73f })
                     Box(skin, "Sliding armour", new Vector3(x, -1.26f + row * .83f, face * .255f), new Vector3(1.4f, .76f, .08f), "PaintedMetal");
                 Box(skin, "Central seam", new Vector3(0, 0, face * .31f), new Vector3(.035f, 3.25f, .025f), "Amber"); }
-            var indicator = Instance("StatusIndicator", mechanisms, new Vector3(0, 3.68f, 13.46f));
             adapter.Status = Label(mechanisms, "01 / LOCKED", new Vector3(0, 3.3f, 13.4f), .055f);
             Fit(adapter.Status, 1.8f, .18f);
-            var signals = new List<Renderer>();
-            signals.AddRange(indicator.GetComponentsInChildren<Renderer>().Where(r => r.name == "Signal"));
+            var signalCable = Node("Plate to Door Cable", mechanisms).AddComponent<ScanCable>();
             var cables = new List<Renderer>();
             var plateExit = plate.transform.TransformPoint(0, 0, plate.HalfExtents.z);
             foreach (var segment in new[] { new Vector4(plateExit.x, plateExit.z, 6, 12.6f), new Vector4(6, 12.6f, 1.85f, 12.6f), new Vector4(1.85f, 12.6f, 1.85f, 13.45f) }) {
                 var a = new Vector3(segment.x, .035f, segment.y); var b = new Vector3(segment.z, .035f, segment.w);
-                var line = Instance("SignalLine", mechanisms, (a + b) * .5f, new Vector3(Vector3.Distance(a, b), 1, 1), Mathf.Abs(a.x - b.x) < .01f ? 90 : 0);
+                var line = Instance("SignalLine", signalCable.transform, (a + b) * .5f, new Vector3(Vector3.Distance(a, b), 1, 1), Mathf.Abs(a.x - b.x) < .01f ? 90 : 0);
                 cables.Add(line.GetComponentInChildren<Renderer>()); }
-            adapter.Signals = signals.ToArray(); adapter.Idle = mats["IdleAmber"]; adapter.Active = mats["Green"];
             foreach (var cable in cables) cable.enabled = false;
-            ScanSceneAuthoring.Level01(cycles.Player, plate, door, cables.ToArray());
+            ScanSceneAuthoring.Level01(environment, cycles.Player, plate, door, signalCable, cables.ToArray());
             foreach (var r in skin.GetComponentsInChildren<Renderer>()) r.gameObject.isStatic = false;
             // Exit remains the existing LevelCompletion trigger, with a distinct architectural frame.
             foreach (float x in new[] { -2.4f, 2.4f }) {

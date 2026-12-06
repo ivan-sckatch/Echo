@@ -24,6 +24,7 @@ namespace EchoGame.Tests
             QualitySettings.vSyncCount = 0; Application.targetFrameRate = -1;
             if (!Application.isEditor) Screen.SetResolution(1920, 1080, FullScreenMode.Windowed);
             var c = Object.FindAnyObjectByType<TimeCycleManager>();
+            c.Introduction.StartCycle();
             c.Echoes.Add(new EchoRecording(new List<EchoFrame> {
                 new EchoFrame(0, new Vector3(6, 0, 9), 0, 0), new EchoFrame(30, new Vector3(6, 0, 9), 0, 0) }));
             var cc = c.Player.GetComponent<CharacterController>(); cc.enabled = false;
@@ -62,6 +63,7 @@ namespace EchoGame.Tests
             Assert.That(root.GetComponentsInChildren<Collider>(true), Is.Empty);
             var c = Object.FindAnyObjectByType<TimeCycleManager>();
             var art = root.GetComponentInChildren<MechanismArt>(); Assert.That(art, Is.Not.Null);
+            Assert.That(art.transform.Find("StatusIndicator"), Is.Null);
             Assert.That(art.Plate, Is.SameAs(c.Puzzle.Plate)); Assert.That(art.Door, Is.SameAs(c.Puzzle.Door));
             var plate = c.Puzzle.Plate;
             Assert.That(plate.Surface.enabled, Is.True);
@@ -70,14 +72,14 @@ namespace EchoGame.Tests
             plate.SetActive(true); c.Puzzle.Door.SetCommand(true); c.Puzzle.Door.Tick(1, Vector3.zero);
             yield return null;
             Assert.That(plate.Surface.sharedMaterial, Is.SameAs(plate.ActiveMaterial));
-            Assert.That(art.Signals.All(r => r.sharedMaterial == art.Active), Is.True);
+            Assert.That(art.Door.Indicator.sharedMaterial, Is.SameAs(art.Door.OpenMaterial));
             Assert.That(art.Status.text, Does.Contain("OPEN"));
             Assert.That(c.Puzzle.Door.Panel.GetComponentsInChildren<Collider>(true).Length, Is.EqualTo(1));
             Assert.That(c.Echoes.MaximumEchoes, Is.EqualTo(1));
             Assert.That(c.Echoes.Prefab.GetComponent<EchoProjectionArt>(), Is.Not.Null);
             plate.SetActive(false); c.Puzzle.Door.ResetMechanism(); yield return null;
             Assert.That(plate.Surface.sharedMaterial, Is.SameAs(plate.InactiveMaterial));
-            Assert.That(art.Signals.All(r => r.sharedMaterial == art.Idle), Is.True);
+            Assert.That(art.Door.Indicator.sharedMaterial, Is.SameAs(art.Door.ClosedMaterial));
             Assert.That(art.Status.text, Does.Contain("LOCKED"));
             c.Game.SetState(GameState.Playing);
         }

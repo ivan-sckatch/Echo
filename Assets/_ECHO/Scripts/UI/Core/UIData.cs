@@ -29,9 +29,10 @@ namespace EchoGame.UI
         public string Label;
         public bool Moving;
         public bool Scanning;
+        public bool HoldingPlate;
         public string TargetId;
         public ActionInterval(float start, float end, string label, bool moving, bool scanning = false, string targetId = null)
-        { Start = start; End = end; Label = label; Moving = moving; Scanning = scanning; TargetId = targetId; }
+        { Start = start; End = end; Label = label; Moving = moving; Scanning = scanning; TargetId = targetId; HoldingPlate = false; }
     }
     public sealed class EchoUIData
     {
@@ -44,6 +45,7 @@ namespace EchoGame.UI
     public sealed class UISnapshot
     {
         public bool IsResearch;
+        public bool ShowIntroductionControls;
         public EchoLimitModel LimitModel;
         public int ConcurrentEchoCapacity, ActiveEchoCount;
         public RecordingRejection Rejection;
@@ -102,6 +104,7 @@ namespace EchoGame.UI
         public static readonly Color Text = Hex("EAF5F5");
         public static readonly Color Muted = Hex("96B2BC");
         public static readonly Color Secondary = Hex("8C9EFF");
+        public static readonly Color PlateSignal = Hex("79EF91");
         public static Color Hex(string hex) { ColorUtility.TryParseHtmlString("#" + hex, out var c); return c; }
         public static string Clock(float time) { int t = Mathf.Max(0, Mathf.FloorToInt(time)); return $"{t / 60:00}:{t % 60:00}"; }
         public static string StateName(EchoState state) => state == EchoState.Playback ? "ВОСПРОИЗВЕДЕНИЕ" : state == EchoState.Completed ? "ЗАВЕРШЕНО" : state == EchoState.SyncError ? "ОШИБКА СИНХРОНИЗАЦИИ" : "ОЖИДАНИЕ";

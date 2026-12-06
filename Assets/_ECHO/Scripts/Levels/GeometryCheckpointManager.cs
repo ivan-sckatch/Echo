@@ -27,19 +27,12 @@ namespace EchoGame
             Cycles.FallResetHeight = SectionSpawns[ActiveCheckpoint].position.y - 3;
             Refresh();
         }
-        public bool TryActivate(int checkpoint, bool lowerReady)
+        public bool TryActivateNext(Vector3 feet)
         {
-            if (checkpoint != ActiveCheckpoint + 1 || checkpoint > Checkpoints.Length) return false;
-            if (ActiveCheckpoint == 0)
-            {
-                if (!lowerReady) return false;
-                foreach (var m in Mechanisms) if (m.Section == 0 && (m.IsMoving || !m.AtTarget))
-                { if (Announce) Cycles.Notify("Механизм ещё не завершил движение", 2); return false; }
-            }
-            // Reaching the second pad completes the tier, even during retraction.
+            if (!ContainsNext(feet)) return false;
             foreach (var m in Mechanisms) if (m.Section == ActiveCheckpoint) m.Freeze();
             for (int i = 0; i < Mechanisms.Length; i++) baseline[i] = Mechanisms[i].Capture();
-            ActiveCheckpoint = checkpoint;
+            ActiveCheckpoint++;
             Cycles.ClearCheckpointEchoes();
             Cycles.Restart(false);
             glow = 1.5f; Refresh();

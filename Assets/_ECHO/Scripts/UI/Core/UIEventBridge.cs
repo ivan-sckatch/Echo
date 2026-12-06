@@ -61,7 +61,7 @@ namespace EchoGame.UI
         void LateUpdate()
         {
             // Research freezes the cycle clock; targeting must still refresh every frame.
-            if (Cycles && Game && Game.State == GameState.Research)
+            if (Cycles && Game && Game.State == GameState.Research && Cycles.Player.Scanner)
             {
                 var scanner = Cycles.Player.Scanner;
                 if (Current.Scanner == null || !Current.Scanner.Research || Current.Scanner.Target != scanner.InspectionTitle ||
@@ -88,7 +88,10 @@ namespace EchoGame.UI
             {
                 if (echo.Recording == null) continue;
                 if (!intervals.TryGetValue(echo.Recording, out var actions))
-                { actions = BuildIntervals(echo.Recording); intervals.Add(echo.Recording, actions); }
+                {
+                    actions = BuildIntervals(echo.Recording, Cycles.Introduction ? Cycles.Puzzle.Plate : null);
+                    intervals.Add(echo.Recording, actions);
+                }
                 var windows = new List<Vector2>(); foreach (var fragment in echo.Recording.Fragments) windows.Add(new Vector2(fragment.StartTime, fragment.EndTime));
                 list.Add(new EchoUIData { Windows = windows, Id = echo.Id, Start = echo.Recording.Frames[0].Time, End = echo.Recording.Duration,
                     State = (EchoState)echo.State, Intervals = actions });
@@ -101,6 +104,7 @@ namespace EchoGame.UI
                 Phase = Game.State == GameState.Playing ? SessionPhase.Playing : Game.State == GameState.Paused ? SessionPhase.Paused :
                     Game.State == GameState.Timeline ? SessionPhase.Timeline : Game.State == GameState.LevelCompleted ? SessionPhase.Completed : SessionPhase.Resetting,
                 Echoes = list, Level = Cycles.LevelName, IsResearch = Cycles.IsResearch,
+                ShowIntroductionControls = ShowGameplayText && Cycles.Introduction,
                 NextScene = !string.IsNullOrEmpty(Cycles.NextLevelScene) ? Cycles.NextLevelScene :
                     SceneManager.GetActiveScene().name == "Level_01" && Application.CanStreamedLevelBeLoaded("Level_02") ? "Level_02" :
                     SceneManager.GetActiveScene().name == "Level_02" && Application.CanStreamedLevelBeLoaded("Level_03") ? "Level_03" :
@@ -121,11 +125,11 @@ namespace EchoGame.UI
             foreach (var echo in list) if (echo.State == EchoState.SyncError && errors.Add(echo.Id))
             { SynchronizationError?.Invoke(echo.Id); Notice?.Invoke($"Эхо {echo.Id:00}: ошибка синхронизации", true); }
         }
-        public static IReadOnlyList<ActionInterval> BuildIntervals(EchoRecording recording)
+        public static IReadOnlyList<ActionInterval> BuildIntervals(EchoRecording recording, PressurePlate plate = null)
         {
             if (recording.Fragments.Count > 1)
             {
-                var parts = new List<ActionInterval>(); foreach (var fragment in recording.Fragments) parts.AddRange(BuildIntervals(fragment)); return parts;
+                var parts = new List<ActionInterval>(); foreach (var fragment in recording.Fragments) parts.AddRange(BuildIntervals(fragment, plate)); return parts;
             }
             // Derive real movement/hold intervals from recorded world positions; no fabricated actions.
             var result = new List<ActionInterval>(); var frames = recording.Frames;
@@ -143,6 +147,22 @@ namespace EchoGame.UI
             }
             result.Add(new ActionInterval(start, recording.Duration, scanning ? "Сканирование" : moving ? "Движение" : "Ожидание", moving, scanning, target));
             foreach (var action in recording.Actions) result.Add(new ActionInterval(action.Time, Mathf.Min(recording.EndTime, action.Time + .18f), "F · " + action.TargetId, false, false, action.TargetId));
+            if (plate)
+            {
+                float? occupiedSince = null;
+                for (int i = 0; i < frames.Count; i++)
+                {
+                    var frame = frames[i];
+                    bool occupied = i < frames.Count - 1 && plate.Contains(frame.Position);
+                    if (occupied) occupiedSince ??= frame.Time;
+                    else if (occupiedSince.HasValue)
+                    {
+                        if (frame.Time > occupiedSince.Value)
+                            result.Add(new ActionInterval(occupiedSince.Value, frame.Time, "Платформа", false) { HoldingPlate = true });
+                        occupiedSince = null;
+                    }
+                }
+            }
             return result;
         }
         ScannerUIData BuildScannerData()
@@ -150,6 +170,7 @@ namespace EchoGame.UI
             if (Game.State == GameState.Research)
             {
                 var scanner = Cycles.Player.Scanner;
+                if (!scanner) return null;
                 bool found = scanner.Current.Enabled && !string.IsNullOrEmpty(scanner.InspectionTitle);
                 return new ScannerUIData { Research = true, Enabled = found, HasTarget = found, Target = scanner.InspectionTitle, Action = scanner.InspectionAction };
             }
@@ -182,8 +203,12 @@ namespace EchoGame.UI
         public void Resume() => Game.Resume();
         public void Pause() => Game.TogglePause();
         public void SetSensitivity(float sensitivity) => Cycles.Player.MouseSensitivity = sensitivity;
-        public void RestartCycle() => Cycles.Restart(false);
-        public void ReplayLevel() => Cycles.Restart(true);
+        public void RestartCycle()
+        {
+            if (Cycles.Introduction && Cycles.IsResearch) Cycles.Introduction.EnterResearch();
+            else Cycles.Restart(false);
+        }
+        public void ReplayLevel() => Game.Replay();
         public void MainMenu() { Game.EndSession(); SceneManager.LoadScene("MainMenu"); }
         public void NextLevel()
         { if (Game.State == GameState.LevelCompleted && !string.IsNullOrEmpty(Current.NextScene) && Application.CanStreamedLevelBeLoaded(Current.NextScene)) { Game.EndSession(); SceneManager.LoadScene(Current.NextScene); } }

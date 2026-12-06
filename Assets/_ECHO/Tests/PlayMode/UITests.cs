@@ -43,6 +43,7 @@ namespace EchoGame.Tests
             Time.timeScale = 1; yield return SceneManager.LoadSceneAsync("Level_01"); yield return null;
             ui = Object.FindAnyObjectByType<UIManager>(); cycles = Object.FindAnyObjectByType<TimeCycleManager>();
             Assert.That(ui, Is.Not.Null); Assert.That(ui.Provider, Is.Not.Null);
+            cycles.Introduction.StartCycle();
         }
         [UnityTearDown] public IEnumerator Cleanup()
         {
@@ -269,6 +270,38 @@ namespace EchoGame.Tests
             }
             finally { camera.targetTexture = null; canvas.renderMode = RenderMode.ScreenSpaceOverlay; UISettingsManager.Save(JsonUtility.FromJson<UISettingsData>(original), false); }
         }
+        [UnityTest] public IEnumerator Level01IntroductionControlsFitAtEveryUIScale()
+        {
+            string original = JsonUtility.ToJson(UISettingsManager.Current);
+            try
+            {
+                foreach (float scale in new[] { .75f, 1f, 1.25f })
+                {
+                    var settings = JsonUtility.FromJson<UISettingsData>(original);
+                    settings.Scale = scale;
+                    settings.Animations = false;
+                    UISettingsManager.Save(settings, false);
+                    cycles.Introduction.EnterResearch();
+                    yield return null;
+                    AssertLabelFits(ui.HUD.Timer.Clock);
+                    AssertLabelFits(ui.HUD.Timer.Cycle);
+                    yield return Level02Tests.CaptureWorld(ui, $"L01_Research_{scale * 100:0}");
+                    cycles.Introduction.StartCycle();
+                    yield return null;
+                    AssertLabelFits(ui.HUD.Recording.Status);
+                    if (scale == 1) yield return Level02Tests.CaptureWorld(ui, "L01_Recording");
+                }
+            }
+            finally { UISettingsManager.Save(JsonUtility.FromJson<UISettingsData>(original), false); }
+
+            static void AssertLabelFits(TMP_Text label)
+            {
+                label.ForceMeshUpdate();
+                Assert.That(label.textInfo.lineCount, Is.EqualTo(1), label.text);
+                Assert.That(label.preferredWidth, Is.LessThanOrEqualTo(label.rectTransform.rect.width), label.text);
+                Assert.That(label.preferredHeight, Is.LessThanOrEqualTo(label.rectTransform.rect.height), label.text);
+            }
+        }
         static void AssertInside(RectTransform rect, Camera camera, Vector2Int size)
         {
             var corners = new Vector3[4]; rect.GetWorldCorners(corners);
@@ -287,7 +320,9 @@ namespace EchoGame.Tests
             var sampled = new HashSet<Color32>();
             for (int x = 20; x < texture.width; x += 37) for (int y = 20; y < texture.height; y += 37) sampled.Add(image.GetPixel(x, y));
             Assert.That(sampled.Count, Is.GreaterThan(4), "UI capture must contain rendered content, not a blank camera background");
-            string directory = "C:/Users/user/Desktop/4-ый курс/Диплом/.work-gdd/validation/2026-10-28-" + (name.StartsWith("L04_") ? "Level04" : "Level03") + "/Captures";
+            string directory = name.StartsWith("L01_")
+                ? "C:/Users/user/Desktop/4-ый курс/Диплом/.work-gdd/level01-introduction-20261207/Captures"
+                : "C:/Users/user/Desktop/4-ый курс/Диплом/.work-gdd/validation/2026-10-28-" + (name.StartsWith("L04_") ? "Level04" : "Level03") + "/Captures";
             Directory.CreateDirectory(directory); File.WriteAllBytes(directory + "/" + name + ".png", image.EncodeToPNG());
             Object.Destroy(image); RenderTexture.active = previous;
         }
@@ -314,6 +349,7 @@ namespace EchoGame.Tests
             ui.Main.Settings.onClick.Invoke(); Assert.That(ui.State, Is.EqualTo(UIState.Settings));
             ui.Settings.Back.onClick.Invoke(); ui.Main.NewGame.onClick.Invoke(); yield return null; yield return null;
             Assert.That(SceneManager.GetActiveScene().name, Is.EqualTo("Level_01"));
+            Assert.That(Object.FindAnyObjectByType<GameManager>().State, Is.EqualTo(GameState.Research));
         }
     }
 }

@@ -69,7 +69,8 @@ namespace EchoGame.Editor
             var board = Sign("Phase controller panel", mechanisms, new Vector3(4.8f, 2.2f, 23.65f), "", new Vector2(6.3f, 2.1f), 3.1f, UITheme.Cyan, backing);
             Sign("Exit label", environment, new Vector3(0, 2, 29.65f), "ВЫХОД", new Vector2(4, 1.2f), 7, UITheme.Cyan, backing);
             var game = Node("GameManager", managers).AddComponent<GameManager>();
-            ScanSceneAuthoring.Level02(player, hidden, a, b, doorOne, doorTwo);
+            ScanSceneAuthoring.Level02(environment.transform, mechanisms.transform, player, hidden, a, b,
+                doorOne, doorTwo, board.transform.parent);
             var cycles = Node("TimeCycleManager", managers).AddComponent<TimeCycleManager>();
             var echoes = Node("EchoManager", managers).AddComponent<EchoManager>(); echoes.MaximumEchoes = 1;
             echoes.Container = Node("EchoContainer", runtime).transform;

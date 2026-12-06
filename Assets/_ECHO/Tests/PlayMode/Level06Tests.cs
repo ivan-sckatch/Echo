@@ -76,7 +76,7 @@ namespace EchoGame.Tests
         }
         void Capture(string name)
         {
-            if(SystemInfo.graphicsDeviceType==UnityEngine.Rendering.GraphicsDeviceType.Null)return;
+            if(Application.isBatchMode || SystemInfo.graphicsDeviceType==UnityEngine.Rendering.GraphicsDeviceType.Null)return;
             var camera=c.Player.View.GetComponent<Camera>();var rt=new RenderTexture(1600,900,24);
             var previous=camera.targetTexture;var active=RenderTexture.active;
             var canvas=Object.FindAnyObjectByType<EchoGame.UI.UIManager>().GetComponent<Canvas>();
@@ -115,6 +115,45 @@ namespace EchoGame.Tests
             yield return Walk(1,56);yield return Walk(1,62);Assert.That(c.Game.State,Is.EqualTo(GameState.LevelCompleted));
             Assert.That(c.UsedEchoCount,Is.EqualTo(2));
             c.Game.Replay();yield return Wait(.1f);Assert.That(p.ActiveCheckpoint,Is.Zero);Assert.That(c.Player.Feet.z,Is.LessThan(-5));
+        }
+        [UnityTest] public IEnumerator TutorialCheckpointAcceptsArrivalAfterPlateRelease()
+        {
+            yield return Tutorial(false);
+            yield return Walk(0, 3.8f);
+            Assert.That(p.ActiveCheckpoint, Is.Zero);
+            Assert.That(p.TutorialDoor.State, Is.EqualTo(DoorState.Open));
+
+            p.Cube.ResetCycle();
+            yield return Wait(.06f);
+            Assert.That(p.TutorialPlate.IsActive, Is.False);
+            yield return Walk(0, 6);
+
+            Assert.That(p.ActiveCheckpoint, Is.EqualTo(1));
+            Assert.That(p.TutorialDoor.State, Is.EqualTo(DoorState.Open));
+            c.Restart(false);
+            Assert.That(p.ActiveCheckpoint, Is.EqualTo(1));
+            Assert.That(p.TutorialDoor.State, Is.EqualTo(DoorState.Open));
+        }
+        [UnityTest] public IEnumerator TutorialCheckpointAcceptsHeldCubeOnLastTick()
+        {
+            // Isolate the last gameplay tick after the player has cleared the door.
+            var checkpoint = p.Checkpoints.Checkpoints[0];
+            c.Player.Teleport(checkpoint);
+            var cubePosition = checkpoint.position + new Vector3(1.5f, .8f, 0);
+            p.Cube.Body.position = cubePosition;
+            p.Cube.transform.position = cubePosition;
+            Assert.That(p.Carry.Grab(null), Is.True);
+            int cycle = c.CycleNumber;
+            c.Duration = c.Elapsed;
+            yield return Step;
+
+            Assert.That(p.ActiveCheckpoint, Is.EqualTo(1));
+            Assert.That(c.CycleNumber, Is.EqualTo(cycle + 1));
+            Assert.That(c.Spawn, Is.EqualTo(p.Checkpoints.SectionSpawns[1]));
+            Assert.That(p.Carry.IsHeld, Is.False);
+            Assert.That(p.Cube.Body.useGravity, Is.True);
+            Assert.That(Vector3.Distance(p.Cube.Body.position, cubePosition), Is.LessThan(.05f));
+            Assert.That(p.TutorialDoor.State, Is.EqualTo(DoorState.Open));
         }
         [UnityTest] public IEnumerator LastMomentArrivalCommitsCheckpointWhileBridgeRetracts()
         {

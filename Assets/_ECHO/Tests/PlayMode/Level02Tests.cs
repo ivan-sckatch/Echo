@@ -106,7 +106,7 @@ namespace EchoGame.Tests
             yield return Wait(4); Assert.That(puzzle.HiddenNode.IsDiscovered, Is.True);
             yield return Wait(1.2f); Assert.That(puzzle.HiddenNode.IsDiscovered, Is.False);
         }
-        [UnityTest] public IEnumerator PulseDetoursAroundTheHiddenNodeAndRespectsBothDoorways()
+        [UnityTest] public IEnumerator PulseDetoursAroundCamouflagedNodesAndRespectsBothDoorways()
         {
             Time.timeScale = 1;
             var effects = GameObject.Find("Discovery pulse effects").transform;
@@ -154,8 +154,19 @@ namespace EchoGame.Tests
                 yield return null;
                 InputSystem.QueueStateEvent(keyboard, new KeyboardState());
                 yield return new WaitForSeconds(1.3f);
-                Assert.That(puzzle.NodeA.PulseVisibility, Is.GreaterThan(.9f));
-                Assert.That(puzzle.NodeB.PulseVisibility, Is.GreaterThan(.9f));
+                effects.Find("Discovery adjacent room").GetComponent<Renderer>().GetPropertyBlock(properties);
+                Assert.That(properties.GetFloat("_DetourCount"), Is.EqualTo(2));
+                var roomDetours = properties.GetVectorArray("_Detours");
+                var nodeA = puzzle.NodeA.transform.position;
+                var nodeB = puzzle.NodeB.transform.position;
+                CollectionAssert.AreEquivalent(new[]
+                {
+                    new Vector4(nodeA.z, nodeA.y, puzzle.NodeA.GetComponent<Scannable>().DetourRadius, 1),
+                    new Vector4(nodeB.z, nodeB.y, puzzle.NodeB.GetComponent<Scannable>().DetourRadius, 2)
+                }, new[] { roomDetours[0], roomDetours[1] });
+                Assert.That(puzzle.NodeA.PulseVisibility, Is.Zero);
+                Assert.That(puzzle.NodeB.PulseVisibility, Is.Zero);
+                Assert.That(puzzle.NodeA.IsDiscovered || puzzle.NodeB.IsDiscovered, Is.False);
                 Assert.That(effects.Find("Discovery room 3").GetComponent<Renderer>().enabled, Is.False);
                 c.Restart(false);
                 Assert.That(puzzle.HiddenNode.PulseVisibility + puzzle.NodeA.PulseVisibility + puzzle.NodeB.PulseVisibility, Is.Zero);

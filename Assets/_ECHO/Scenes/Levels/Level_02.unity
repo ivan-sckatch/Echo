@@ -486,7 +486,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 44253bb120e8ea340aaf15bcd9327a3a, type: 3}
   m_Name:
   m_EditorClassIdentifier: Echo.Runtime::EchoGame.Scannable
-  PulseResponse: 0
+  PulseResponse: 1
   DetourRadius: 0.69
   Outline: []
 --- !u!1001 &13171923
@@ -724,7 +724,7 @@ GameObject:
   - component: {fileID: 39215962}
   - component: {fileID: 39215961}
   m_Layer: 0
-  m_Name: "Scan Cable \xB7 Node A to Controller"
+  m_Name: Node A to Controller
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -745,11 +745,16 @@ MonoBehaviour:
   SignalSource: {fileID: 2067757677}
   Segments: []
   Points:
-  - {x: -8.15, y: 1.24, z: 17}
-  - {x: -8.15, y: 0.075, z: 17}
-  - {x: -8.15, y: 0.075, z: 22.7}
-  - {x: 4.55, y: 0.075, z: 22.7}
-  - {x: 4.55, y: 1.15, z: 23.23}
+  - {x: -8.58, y: 1.22, z: 17}
+  - {x: -8.58, y: 0.38, z: 17}
+  - {x: -8.56, y: 0.33, z: 17}
+  - {x: -8.56, y: 0.055, z: 17}
+  - {x: -8.56, y: 0.055, z: 23.48}
+  - {x: 4.45, y: 0.055, z: 23.48}
+  - {x: 4.45, y: 0.055, z: 23.59}
+  - {x: 4.45, y: 0.33, z: 23.59}
+  - {x: 4.45, y: 0.38, z: 23.69}
+  - {x: 4.45, y: 1.15, z: 23.69}
 --- !u!4 &39215962
 Transform:
   m_ObjectHideFlags: 0
@@ -763,7 +768,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 0}
+  m_Father: {fileID: 224102001}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &52930886
 GameObject:
@@ -2516,7 +2521,7 @@ GameObject:
   - component: {fileID: 203546959}
   - component: {fileID: 203546958}
   m_Layer: 0
-  m_Name: "Scan Room \xB7 Dual Resonance"
+  m_Name: Dual Resonance
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -2549,7 +2554,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 0}
+  m_Father: {fileID: 224101001}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &206653837
 PrefabInstance:
@@ -6692,7 +6697,7 @@ GameObject:
   - component: {fileID: 518940500}
   - component: {fileID: 518940499}
   m_Layer: 0
-  m_Name: "Scan Cable \xB7 Hidden Node to Door"
+  m_Name: Hidden Node to Door
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -6713,10 +6718,11 @@ MonoBehaviour:
   SignalSource: {fileID: 185054680}
   Segments: []
   Points:
-  - {x: 2.2, y: 1.24, z: 9.1}
-  - {x: 2.2, y: 0.075, z: 9.1}
-  - {x: 1.62, y: 0.075, z: 9.1}
-  - {x: 1.62, y: 0.075, z: 9.6}
+  - {x: 2.2, y: 1.265, z: 9.69}
+  - {x: 2.2, y: 0.38, z: 9.69}
+  - {x: 2.2, y: 0.33, z: 9.64}
+  - {x: 2.2, y: 0.055, z: 9.64}
+  - {x: 1.62, y: 0.055, z: 9.64}
 --- !u!4 &518940500
 Transform:
   m_ObjectHideFlags: 0
@@ -6730,7 +6736,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 0}
+  m_Father: {fileID: 224102001}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &519180918
 PrefabInstance:
@@ -8536,7 +8542,7 @@ GameObject:
   - component: {fileID: 666976614}
   - component: {fileID: 666976613}
   m_Layer: 0
-  m_Name: "Scan Cable \xB7 Controller to Exit Door"
+  m_Name: Controller to Exit Door
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -8557,10 +8563,11 @@ MonoBehaviour:
   SignalSource: {fileID: 841426632}
   Segments: []
   Points:
-  - {x: 4.8, y: 1.15, z: 23.23}
-  - {x: 4.8, y: 0.075, z: 23.23}
-  - {x: 1.62, y: 0.075, z: 23.23}
-  - {x: 1.62, y: 0.075, z: 23.6}
+  - {x: 4.8, y: 1.15, z: 23.69}
+  - {x: 4.8, y: 0.38, z: 23.69}
+  - {x: 4.8, y: 0.33, z: 23.64}
+  - {x: 4.8, y: 0.055, z: 23.64}
+  - {x: 1.62, y: 0.055, z: 23.64}
 --- !u!4 &666976614
 Transform:
   m_ObjectHideFlags: 0
@@ -8574,7 +8581,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 0}
+  m_Father: {fileID: 224102001}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &673258317
 GameObject:
@@ -11451,7 +11458,7 @@ GameObject:
   - component: {fileID: 864669580}
   - component: {fileID: 864669579}
   m_Layer: 0
-  m_Name: "Scan Room \xB7 Exit"
+  m_Name: Exit
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -11484,7 +11491,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 0}
+  m_Father: {fileID: 224101001}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &867684722
 GameObject:
@@ -13647,7 +13654,7 @@ GameObject:
   - component: {fileID: 1029443380}
   - component: {fileID: 1029443379}
   m_Layer: 0
-  m_Name: "Scan Room \xB7 Hidden Signal"
+  m_Name: Hidden Signal
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -13680,7 +13687,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 0}
+  m_Father: {fileID: 224101001}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1036198243
 GameObject:
@@ -14640,6 +14647,7 @@ Transform:
   - {fileID: 359249665}
   - {fileID: 1988035928}
   - {fileID: 502891259}
+  - {fileID: 224102001}
   m_Father: {fileID: 549583194}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &1142915220
@@ -17429,6 +17437,7 @@ Transform:
   - {fileID: 547549874}
   - {fileID: 657678684}
   - {fileID: 1672210990}
+  - {fileID: 224101001}
   m_Father: {fileID: 549583194}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &1305569800
@@ -21768,7 +21777,7 @@ GameObject:
   - component: {fileID: 1613490075}
   - component: {fileID: 1613490074}
   m_Layer: 0
-  m_Name: "Scan Cable \xB7 Node B to Controller"
+  m_Name: Node B to Controller
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -21789,11 +21798,15 @@ MonoBehaviour:
   SignalSource: {fileID: 10337135}
   Segments: []
   Points:
-  - {x: 8.15, y: 1.24, z: 17}
-  - {x: 8.15, y: 0.075, z: 17}
-  - {x: 8.15, y: 0.075, z: 23.15}
-  - {x: 5.05, y: 0.075, z: 23.15}
-  - {x: 5.05, y: 1.15, z: 23.23}
+  - {x: 8.58, y: 1.22, z: 17}
+  - {x: 8.58, y: 0.38, z: 17}
+  - {x: 8.56, y: 0.33, z: 17}
+  - {x: 8.56, y: 0.055, z: 17}
+  - {x: 8.56, y: 0.055, z: 23.64}
+  - {x: 5.15, y: 0.055, z: 23.64}
+  - {x: 5.15, y: 0.33, z: 23.64}
+  - {x: 5.15, y: 0.38, z: 23.69}
+  - {x: 5.15, y: 1.15, z: 23.69}
 --- !u!4 &1613490075
 Transform:
   m_ObjectHideFlags: 0
@@ -21807,7 +21820,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 0}
+  m_Father: {fileID: 224102001}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1615718191
 GameObject:
@@ -27702,7 +27715,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 44253bb120e8ea340aaf15bcd9327a3a, type: 3}
   m_Name:
   m_EditorClassIdentifier: Echo.Runtime::EchoGame.Scannable
-  PulseResponse: 0
+  PulseResponse: 1
   DetourRadius: 0.69
   Outline: []
 --- !u!1 &2069016546
@@ -28615,16 +28628,78 @@ Transform:
   - {fileID: 1322966062}
   m_Father: {fileID: 1296529847}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &224101000
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 224101001}
+  m_Layer: 0
+  m_Name: ScanRooms
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &224101001
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 224101000}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 1029443380}
+  - {fileID: 203546959}
+  - {fileID: 864669580}
+  m_Father: {fileID: 1296529847}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &224102000
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 224102001}
+  m_Layer: 0
+  m_Name: SignalCables
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &224102001
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 224102000}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 518940500}
+  - {fileID: 39215962}
+  - {fileID: 1613490075}
+  - {fileID: 666976614}
+  m_Father: {fileID: 1124837157}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
   m_Roots:
   - {fileID: 549583194}
   - {fileID: 1941386314}
-  - {fileID: 1029443380}
-  - {fileID: 203546959}
-  - {fileID: 864669580}
-  - {fileID: 518940500}
-  - {fileID: 39215962}
-  - {fileID: 1613490075}
-  - {fileID: 666976614}

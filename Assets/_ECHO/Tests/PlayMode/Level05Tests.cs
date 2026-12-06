@@ -65,10 +65,10 @@ namespace EchoGame.Tests
             c.Game.Interaction.TryInteract();yield return null;
             Assert.That(terminal.IsActive,Is.EqualTo(expectedActive),"Terminal trace failed: "+terminal.name+" from "+c.Player.View.position);
         }
-        IEnumerator RecordPlate(PressurePlate plate)
+        IEnumerator RecordPlate(PressurePlate plate, float end=29.5f)
         {
             c.ToggleRecording();yield return Walk(plate.transform.position.x,plate.transform.position.z);
-            yield return Until(29.5f);c.SaveAndRestart();yield return null;
+            yield return Until(end);c.SaveAndRestart();yield return null;
         }
         IEnumerator RecordTerminal(GeometryTerminal terminal,float x,float z,float time,float end=29.5f)
         {
@@ -118,8 +118,11 @@ namespace EchoGame.Tests
             }
             yield return Walk(-11,-12,2);
             Assert.That(lastWalkTime,Is.LessThan(25),"Keep at least one second of lift-window margin");
-            var folder="C:/Users/user/Desktop/4-ый курс/Диплом/.work-gdd/validation/2026-11-12-Level05-Upper";
-            System.IO.File.WriteAllText(folder+"/MiddleTiming.txt",$"First island lever: {first:0.00}s; second: {second:0.00}s; recorded final lever: 16s; checkpoint entry: {lastWalkTime:0.00}s; lift deadline: 26s. Physical walking, no teleport to solve the route.");
+            if (!Application.isBatchMode)
+            {
+                var folder="C:/Users/user/Desktop/4-ый курс/Диплом/.work-gdd/validation/2026-11-12-Level05-Upper";
+                System.IO.File.WriteAllText(folder+"/MiddleTiming.txt",$"First island lever: {first:0.00}s; second: {second:0.00}s; recorded final lever: 16s; checkpoint entry: {lastWalkTime:0.00}s; lift deadline: 26s. Physical walking, no teleport to solve the route.");
+            }
             Assert.That(p.ActiveSection,Is.EqualTo(2));Assert.That(c.Echoes.Echoes.Count,Is.Zero);
         }
         [UnityTest] public IEnumerator CompleteByRecordedInputsAndWalkingAllThreeTiers()
@@ -163,8 +166,8 @@ namespace EchoGame.Tests
         [UnityTest] public IEnumerator UpperUsesVisiblePowerAndExitSurvivesEchoAndPowerExpiry()
         {
             // Isolate the third tier; the complete-route test covers reaching it physically.
-            foreach(var m in p.Lower){m.SetCommand(true);m.Tick(10);}Assert.That(p.Checkpoints.TryActivate(1,true),Is.True);
-            foreach(var m in p.Middle){m.SetCommand(true);m.Tick(10);}Assert.That(p.Checkpoints.TryActivate(2,true),Is.True);
+            foreach(var m in p.Lower){m.SetCommand(true);m.Tick(10);}Assert.That(p.Checkpoints.TryActivateNext(p.Checkpoints.Checkpoints[0].position),Is.True);
+            foreach(var m in p.Middle){m.SetCommand(true);m.Tick(10);}Assert.That(p.Checkpoints.TryActivateNext(p.Checkpoints.Checkpoints[1].position),Is.True);
             p.UpperA.Pulse(0);yield return Wait(1.2f);
             Assert.That(p.Upper[0].AtTarget && p.Upper[1].AtTarget,Is.True);Assert.That(p.Upper[2].AtTarget,Is.False);
             p.UpperB.Pulse(0);yield return Wait(1.6f);Assert.That(p.UpperReady,Is.True,"Both live-player signals are valid without Echo ownership");
@@ -181,7 +184,8 @@ namespace EchoGame.Tests
             InputSystem.QueueStateEvent(mouse,new MouseState());yield return null;
             Assert.That(p.CanExit,Is.True,"Reachable final node must open the gate after both timers and Echo playback end");
             yield return Capture("UpperExitWithoutPower");yield return Walk(12,11);Assert.That(c.Game.State,Is.EqualTo(GameState.LevelCompleted));
-            System.IO.File.WriteAllText("C:/Users/user/Desktop/4-ый курс/Диплом/.work-gdd/validation/2026-11-12-Level05-Upper/UpperTiming.txt",$"One Echo + player route: exit island arrival {arrived:0.00}s; A deadline approximately 21.2s; exit scan after power and Echo expiry at 23s.");
+            if (!Application.isBatchMode)
+                System.IO.File.WriteAllText("C:/Users/user/Desktop/4-ый курс/Диплом/.work-gdd/validation/2026-11-12-Level05-Upper/UpperTiming.txt",$"One Echo + player route: exit island arrival {arrived:0.00}s; A deadline approximately 21.2s; exit scan after power and Echo expiry at 23s.");
         }
         [UnityTest] public IEnumerator OneEchoCannotRaiseFirstRouteAndFallKeepsRecordings()
         {
@@ -193,7 +197,7 @@ namespace EchoGame.Tests
         }
         [UnityTest] public IEnumerator CheckpointSnapshotSurvivesRepeatTimeoutAndFallButFullRestartClears()
         {
-            Assert.That(p.Checkpoints.TryActivate(1,false),Is.False);
+            Assert.That(p.Checkpoints.TryActivateNext(c.Player.Feet),Is.False);
             yield return Lower();
             var snapshot=p.Lower[2].Capture();
             c.Restart(false);yield return null;Assert.That(p.ActiveSection,Is.EqualTo(1));Assert.That(p.Lower[2].Locked,Is.True);
@@ -212,6 +216,33 @@ namespace EchoGame.Tests
             Assert.That(c.Echoes.Echoes.Count,Is.Zero);Assert.That(c.IsRecording,Is.False);
             Assert.That(c.Elapsed,Is.LessThan(1));Assert.That(Vector3.Distance(c.Player.Feet,p.Checkpoints.SectionSpawns[1].position),Is.LessThan(.1f));
             c.Restart(true);yield return null;Assert.That(p.ActiveSection,Is.Zero);Assert.That(p.Lower[2].Locked,Is.False);Assert.That(p.Lower[2].Progress,Is.Zero);
+        }
+        [UnityTest] public IEnumerator FirstCheckpointAcceptsArrivalWhileRampRetractsAfterEchoesExpire()
+        {
+            const float echoEnd = 24f;
+            yield return RecordPlate(p.PlateA, echoEnd);
+            yield return RecordPlate(p.PlateB, echoEnd);
+            yield return Until(7);
+            Assert.That(p.LowerReady, Is.True);
+            yield return Walk(-6, -10);
+            yield return Walk(11, -10);
+            yield return Walk(11, 8.25f);
+            Assert.That(p.ActiveSection, Is.Zero);
+            Assert.That(c.Player.Feet.y, Is.GreaterThan(7.9f), "Reach the stationary landing before the signal expires");
+
+            yield return Until(echoEnd + .1f);
+            Assert.That(p.ActiveEchoCount, Is.Zero);
+            Assert.That(p.Lower[2].IsMoving, Is.True);
+            yield return Walk(11, 10, 1);
+
+            Assert.That(p.ActiveSection, Is.EqualTo(1));
+            Assert.That(c.Spawn, Is.EqualTo(p.Checkpoints.SectionSpawns[1]));
+            Assert.That(c.Echoes.Echoes.Count, Is.Zero);
+            Assert.That(p.Lower[2].Locked, Is.True);
+            float progress = p.Lower[2].Progress;
+            Assert.That(progress, Is.InRange(.01f, .99f));
+            c.Restart(false);
+            Assert.That(p.Lower[2].Progress, Is.EqualTo(progress));
         }
         [UnityTest] public IEnumerator SecondCheckpointAcceptsArrivalWhileRampRetractsAfterEchoesExpire()
         {
@@ -247,7 +278,8 @@ namespace EchoGame.Tests
         }
         [UnityTest] public IEnumerator ResearchFreezesClockAndCannotCommitProgress()
         {
-            p.EnterResearch();yield return Wait(.3f);Assert.That(c.Elapsed,Is.Zero);Assert.That(p.ActiveSection,Is.Zero);
+            p.EnterResearch();c.Player.Teleport(p.Checkpoints.Checkpoints[0]);
+            yield return Wait(.3f);Assert.That(c.Elapsed,Is.Zero);Assert.That(p.ActiveSection,Is.Zero);
             Assert.That(c.IsRecording,Is.False);Assert.That(p.Upper[2].AtTarget,Is.True);
             Assert.That(p.MiddleWall.CanInteract,Is.False);p.StartCycle();yield return null;
             Assert.That(p.Upper[2].Progress,Is.Zero);Assert.That(p.ActiveSection,Is.Zero);Assert.That(c.Player.Feet.y,Is.LessThan(.1f));
