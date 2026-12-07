@@ -18,6 +18,23 @@ namespace EchoGame.Editor
             if (EditorApplication.isPlaying) return;
             if (ask && !Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
             font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/_ECHO/UI/Fonts/ECHO UI SDF.asset");
+            if (System.IO.File.Exists(Path))
+            {
+                var existing = EditorSceneManager.OpenScene(Path, OpenSceneMode.Single);
+                Level03Controller existingPuzzle = null;
+                foreach (var sceneRoot in existing.GetRootGameObjects())
+                {
+                    existingPuzzle = sceneRoot.GetComponentInChildren<Level03Controller>(true);
+                    if (existingPuzzle) break;
+                }
+                if (!existingPuzzle) throw new System.InvalidOperationException("Level_03 is missing its puzzle controller.");
+                if (!existingPuzzle.BridgePlate)
+                {
+                    InstallFragmentTutorial(existingPuzzle);
+                    EditorSceneManager.SaveScene(existing);
+                }
+                return;
+            }
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var root = Node("Level_03"); var env = Node("Environment", root); var mechanisms = Node("Mechanisms", root);
             var managers = Node("LevelLogic", root); var players = Node("Player", root); var runtime = Node("Runtime", root);
@@ -92,14 +109,149 @@ namespace EchoGame.Editor
             RenderSettings.ambientMode = AmbientMode.Flat; RenderSettings.ambientLight = new Color(.6f, .64f, .69f);
             for (int i = 0; i < 5; i++) foreach (float x in new[] { -10.5f, -4.5f, 2f }) { var l = Node("Ceiling light", env).AddComponent<Light>(); l.type = LightType.Point; l.range = 11; l.intensity = 2; l.transform.position = new Vector3(x, 4, 4 + i * 8); }
             c.UI = EchoUIBuilder.Install(game, c); c.UI.GetComponent<UIEventBridge>().ContextSource = puzzle;
-            var hud = root.GetComponentInChildren<HUDController>(true); var controls = new GameObject("Level03 controls", typeof(RectTransform)); controls.transform.SetParent(hud.transform, false);
-            var label = controls.AddComponent<TextMeshProUGUI>(); label.font = font; label.fontSize = 21; label.color = UITheme.Text; label.alignment = TextAlignmentOptions.BottomLeft;
-            var rect = label.rectTransform; rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.zero; rect.anchoredPosition = new Vector2(38, 110); rect.sizeDelta = new Vector2(1200, 90); puzzle.Controls = label;
             ResearchInspectionBuilder.Clean(scene);
             DoorFrameGeometry.FitStructuralReveals(scene);
+            InstallFragmentTutorial(puzzle);
             EditorSceneManager.SaveScene(scene, Path);
             var scenes = new List<EditorBuildSettingsScene>(EditorBuildSettings.scenes); scenes.RemoveAll(s => s.path == Path); scenes.Add(new EditorBuildSettingsScene(Path, true)); EditorBuildSettings.scenes = scenes.ToArray();
-            AssetDatabase.SaveAssets(); Debug.Log("ECHO Level03: three chambers, isolated gallery and three-fragment echo.");
+            AssetDatabase.SaveAssets(); Debug.Log("ECHO Level03: bridge plate and exit button tutorial.");
+        }
+
+        static void InstallFragmentTutorial(Level03Controller puzzle)
+        {
+            var root = puzzle.transform.root;
+            var env = root.Find("Environment");
+            var gallery = env.Find("TechnicalGallery");
+            var corridor = env.Find("MainCorridor");
+            var mechanisms = root.Find("Mechanisms");
+            var tutorial = Node("Fragment tutorial", mechanisms.gameObject);
+            var wall = Existing("Walls");
+            var floor = Existing("Floor");
+            var active = Existing("Active");
+            var backing = AssetDatabase.LoadAssetAtPath<Material>("Assets/_ECHO/Materials/Scanner/Technical sign.mat");
+
+            var first = puzzle.Chambers[0];
+            var second = puzzle.Chambers[1];
+            var last = puzzle.Chambers[2];
+            Object.DestroyImmediate(puzzle.Buttons[0].transform.parent.Find("Button pedestal").gameObject);
+            var oldPlateLabel = first.transform.Find("Button label A");
+            if (oldPlateLabel) Object.DestroyImmediate(oldPlateLabel.gameObject);
+            Object.DestroyImmediate(puzzle.Buttons[0].gameObject);
+            first.Entrance.gameObject.SetActive(false);
+            last.gameObject.SetActive(false);
+            puzzle.Doors[2].gameObject.SetActive(false);
+            if (puzzle.Doors[2].Indicator) puzzle.Doors[2].Indicator.transform.parent.gameObject.SetActive(false);
+            puzzle.BridgeGate = puzzle.Doors[0].Door;
+            if (puzzle.Doors[0].Indicator) puzzle.Doors[0].Indicator.transform.parent.gameObject.SetActive(false);
+            Object.DestroyImmediate(puzzle.Doors[0]);
+            puzzle.Buttons = new[] { puzzle.Buttons[1] };
+            puzzle.Doors = new[] { puzzle.Doors[1] };
+            puzzle.Chambers = new[] { second };
+            puzzle.Doors[0].DoorLabel = "ВЫХОД";
+
+            // Return from the bridge to the other side of the gallery through a cross passage.
+            foreach (var box in env.GetComponentsInChildren<BoxCollider>())
+            {
+                if (box.name != "Route wall") continue;
+                var bounds = box.bounds;
+                if (Mathf.Abs(bounds.center.x) < .05f && bounds.min.z < 14 && bounds.max.z > 20)
+                {
+                    box.gameObject.SetActive(false);
+                    WallZ(env.gameObject, 0, 13, 15.25f, wall);
+                    WallZ(env.gameObject, 0, 17.75f, 21, wall);
+                }
+                if (Mathf.Abs(bounds.center.x + 9) < .05f && bounds.min.z < 14.1f && bounds.max.z > 17.9f)
+                    box.gameObject.SetActive(false);
+            }
+            Cube("Gallery control partition", gallery.gameObject, new Vector3(-10.5f, 2.25f, 13.4f), new Vector3(3, 4.5f, .22f), wall);
+            Cube("Gallery end partition", gallery.gameObject, new Vector3(-10.5f, 2.25f, 26.4f), new Vector3(3, 4.5f, .22f), wall);
+            Cube("End of tutorial", corridor.gameObject, new Vector3(2, 2.25f, 28.5f), new Vector3(4, 4.5f, .25f), wall);
+            puzzle.Cycles.Exit.transform.position = new Vector3(2, 0, 27);
+            mechanisms.Find("Exit pad").position = new Vector3(2, .025f, 27);
+            env.Find("Exit").position = new Vector3(2, 2, 28.35f);
+
+            // Open a five metre trench across just the main corridor.
+            const float near = 10.125f, far = 15.125f;
+            env.Find("Floor").gameObject.SetActive(false);
+            var modular = env.Find("ECHO Modular Level03");
+            FloorStrip(env.gameObject, -12, 0, 0, 44, floor, !modular);
+            FloorStrip(env.gameObject, 0, 4, 0, near, floor, !modular);
+            FloorStrip(env.gameObject, 0, 4, far, 44, floor, !modular);
+            if (modular)
+            {
+                foreach (Transform tile in modular.Find("Floor"))
+                    if (tile.position.x > -1 && tile.position.z > near && tile.position.z < far)
+                        tile.gameObject.SetActive(false);
+                var infill = Cube("Plate chamber floor infill", tutorial,
+                    new Vector3(-.94f, -.06f, (near + far) * .5f), new Vector3(1.88f, .12f, far - near), floor);
+                Object.DestroyImmediate(infill.GetComponent<Collider>());
+                foreach (Transform group in new[] { modular.Find("Wall skins"), modular.Find("Structural returns") })
+                {
+                    if (!group) continue;
+                    foreach (var renderer in group.GetComponentsInChildren<Renderer>())
+                    {
+                        var b = renderer.bounds;
+                        if (b.min.z > 17.7f || b.max.z < 15.3f) continue;
+                        if (Mathf.Abs(b.center.x) < .26f || Mathf.Abs(b.center.x + 9) < .26f)
+                            renderer.enabled = false;
+                    }
+                }
+            }
+
+            var plateAsset = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_ECHO/Prefabs/PressurePlates/PressurePlate.prefab");
+            var plate = (GameObject)PrefabUtility.InstantiatePrefab(plateAsset, tutorial.transform);
+            plate.name = "Bridge pressure plate";
+            plate.transform.position = new Vector3(-2, .055f, 11);
+            puzzle.BridgePlate = plate.GetComponent<PressurePlate>();
+            puzzle.BridgeDeck = Cube("Bridge deck", tutorial, new Vector3(2, -1.65f, (near + far) * .5f), new Vector3(2.6f, .32f, far - near + .08f), floor).GetComponent<BoxCollider>();
+            puzzle.BridgeDeck.enabled = false;
+            foreach (float x in new[] { -.46f, .46f })
+            {
+                var deck = puzzle.BridgeDeck.transform;
+                var edge = Cube("Bridge edge marking", deck.gameObject, deck.TransformPoint(new Vector3(x, .505f, 0)),
+                    new Vector3(.045f, .018f, .98f), active);
+                Object.DestroyImmediate(edge.GetComponent<Collider>());
+            }
+            var landing = Node("Bridge landing", tutorial);
+            landing.transform.position = new Vector3(2, .5f, far + .55f);
+            puzzle.BridgeLanding = landing.AddComponent<BoxCollider>();
+            puzzle.BridgeLanding.isTrigger = true;
+            puzzle.BridgeLanding.size = new Vector3(3.8f, 2f, 1.1f);
+            var checkpoint = Cube("Landing marking", tutorial, new Vector3(2, .006f, far + .55f), new Vector3(3.8f, .012f, 1.1f), active);
+            Object.DestroyImmediate(checkpoint.GetComponent<Collider>());
+
+            var start = env.Find("StartingArea");
+            start.Find("Start map").GetComponentInChildren<TMP_Text>().text = "03 · ПОЙМАЙ МОМЕНТ\nПЛИТА → МОСТ → КНОПКА";
+            start.Find("Gallery direction").GetComponentInChildren<TMP_Text>().text = "ТЕХНИЧЕСКАЯ ГАЛЕРЕЯ\n1 · ПЛИТА МОСТА";
+            var hint = start.Find("Echo fragment hint");
+            if (hint) hint.GetComponentInChildren<TMP_Text>().text = "<b>ОДНО ЭХО · ДВА ФРАГМЕНТА</b>\n<size=75%>Записывай их в разное время цикла.</size>";
+            foreach (string letter in new[] { "A", "B", "C" })
+            {
+                var legacyLabel = env.Find("Chamber label " + letter);
+                if (legacyLabel) legacyLabel.gameObject.SetActive(false);
+            }
+            Sign("Plate entrance", tutorial, new Vector3(-9.2f, 2.7f, 10), "1 · ПЛИТА", new Vector2(2.5f, .65f), 2.3f, UITheme.Cyan, backing, 90);
+            Sign("Button entrance", tutorial, new Vector3(-9.2f, 2.7f, 22), "2 · КНОПКА", new Vector2(2.5f, .65f), 2.3f, UITheme.Cyan, backing, 90);
+            Sign("Plate instructions", tutorial, new Vector3(-2.2f, 2.8f, 13.6f),
+                "1 · ПЛИТА МОСТА\nВстань на плиту и запиши удержание", new Vector2(4, 1), 2.5f, UITheme.Text, backing);
+            Sign("Exit button instructions", tutorial, new Vector3(-2.2f, 2.8f, 25.65f),
+                "2 · КНОПКА ВЫХОДА\nНажатие закрывает вход в камеру", new Vector2(4, 1), 2.5f, UITheme.Text, backing);
+            var landingSignal = Sign("Bridge landing signal", tutorial, new Vector3(2, 3.2f, 19.5f),
+                "МОСТ · ЖДЁТ ФРАГМЕНТ", new Vector2(3.35f, .97f), 2.2f, UITheme.Cyan, backing);
+            foreach (float x in new[] { .65f, 3.35f })
+                Cube("Signal support", tutorial, new Vector3(x, 4.07f, 19.55f), new Vector3(.09f, .88f, .09f), wall);
+            puzzle.FragmentSignals = new[]
+            {
+                landingSignal,
+                Sign("Exit button signal", tutorial, new Vector3(-.35f, 3.05f, 22.5f), "МОСТ · ЖДЁТ ФРАГМЕНТ", new Vector2(3.6f, 1.05f), 2.2f, UITheme.Cyan, backing, 90)
+            };
+            EditorUtility.SetDirty(puzzle);
+        }
+
+        static void FloorStrip(GameObject parent, float minX, float maxX, float minZ, float maxZ, Material material, bool visible)
+        {
+            Cube("Tutorial floor", parent, new Vector3((minX + maxX) * .5f, -.25f, (minZ + maxZ) * .5f),
+                new Vector3(maxX - minX, .5f, maxZ - minZ), material).GetComponent<Renderer>().enabled = visible;
         }
         static void WallZ(GameObject root, float x, float a, float b, Material mat) { Cube("Route wall", root, new Vector3(x, 2.25f, (a+b)/2), new Vector3(.25f, 4.5f, b-a), mat); }
         static void FragmentHint(GameObject parent, Material backing)

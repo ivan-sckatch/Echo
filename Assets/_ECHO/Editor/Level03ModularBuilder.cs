@@ -100,14 +100,18 @@ namespace EchoGame.Editor
             Directory.CreateDirectory(Reports);File.Copy(Level03Builder.Path,Reports+"/Level03-before-"+DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fff")+".unity");
             var scene=EditorSceneManager.OpenScene(Level03Builder.Path);var puzzle=Object.FindAnyObjectByType<Level03Controller>();
             var previousFinish=GameObject.Find("ECHO Modular Level03");
-            var doors=puzzle.Doors.Select(d=>d.Door).Concat(puzzle.Chambers.Select(c=>c.Entrance)).ToArray();
+            var corridorDoors=puzzle.Doors.Select(d=>d.Door);
+            if(puzzle.BridgeGate)corridorDoors=corridorDoors.Prepend(puzzle.BridgeGate);
+            var doors=corridorDoors.Concat(puzzle.Chambers.Select(c=>c.Entrance)).ToArray();
             var doorColliders=doors.SelectMany(d=>d.Panel.GetComponentsInChildren<Collider>().Concat(d.Indicator.GetComponentsInChildren<Collider>())).ToArray();
             var original=Object.FindObjectsByType<Collider>(FindObjectsSortMode.None).Where(c=>!doorColliders.Contains(c)).Select(c=>c.GetEntityId()).OrderBy(id=>id).ToArray();
             if(previousFinish)Object.DestroyImmediate(previousFinish);
             Directory.CreateDirectory(Adapters);AssetDatabase.Refresh();var env=GameObject.Find("Level_03/Environment").transform;
             var structures=Object.FindObjectsByType<BoxCollider>(FindObjectsSortMode.None).Where(c=>Surface(c.name)).OrderBy(c=>c.transform.position.x).ThenBy(c=>c.transform.position.z).ThenBy(c=>c.transform.position.y).ThenBy(c=>c.name,StringComparer.Ordinal).ToArray();
             var root=Group("ECHO Modular Level03",env);var floor=Group("Floor",root);var ceiling=Group("Ceiling",root);var wallsRoot=Group("Wall skins",root);
-            floors=ceilings=walls=facings=0;var floorBounds=GameObject.Find("Level_03/Environment/Floor").GetComponent<BoxCollider>().bounds;
+            floors=ceilings=walls=facings=0;
+            var baseFloor=env.Find("Floor");
+            var floorBounds=new Bounds(baseFloor.position,baseFloor.lossyScale);
             var ceilingBounds=GameObject.Find("Level_03/Environment/Ceiling").GetComponent<BoxCollider>().bounds;
             float minX=floorBounds.min.x+.125f,maxX=floorBounds.max.x-.125f,minZ=floorBounds.min.z+.125f,maxZ=floorBounds.max.z-.125f;
             string[] unlit={"01_Plain","02_Vent","05_Split","01_Plain","07_Acoustic","01_Plain"};
@@ -115,9 +119,13 @@ namespace EchoGame.Editor
             for(int x=0;x<columns;x++)for(int z=0;z<rows;z++)
             {
                 float px=minX+1.25f+x*2.5f,pz=minZ+1.25f+z*2.5f;
-                string floorType=(x==0||x==2)&&z%4==1?"Service":"Plain";
-                var f=Module("Floor01","ECHO_Floor_"+floorType+"_250",floor,new Vector3(px,floorBounds.max.y,pz));floors++;
-                ModularMeshClipper.Trim(f,2,minX-px,maxX-px,minZ-pz,maxZ-pz,Adapters);
+                bool trench=puzzle.BridgeDeck && px>-1 && Mathf.Abs(pz-puzzle.BridgeDeck.transform.position.z)<puzzle.BridgeDeck.transform.lossyScale.z*.5f;
+                if(!trench)
+                {
+                    string floorType=(x==0||x==2)&&z%4==1?"Service":"Plain";
+                    var f=Module("Floor01","ECHO_Floor_"+floorType+"_250",floor,new Vector3(px,floorBounds.max.y,pz));floors++;
+                    ModularMeshClipper.Trim(f,2,minX-px,maxX-px,minZ-pz,maxZ-pz,Adapters);
+                }
                 bool light=(x==0||x==2||x==5)&&z%3==1;string type=light?(z%2==0?"09_Corner":"08_TwinEdge"):unlit[(x+z*2)%unlit.Length];
                 var c=Module("Ceiling01","ECHO_Ceiling_"+type+"_250",ceiling,new Vector3(px,ceilingBounds.min.y,pz));ceilings++;
                 ModularMeshClipper.Trim(c,2,minX-px,maxX-px,minZ-pz,maxZ-pz,Adapters);
@@ -131,12 +139,17 @@ namespace EchoGame.Editor
                 else if(box.name=="End wall")Face(wallsRoot,bounds,false,bounds.center.z<10?1:-1,i);
                 else{bool doorLintel=box.name=="Gate lintel"||box.name=="Entrance lintel";Face(wallsRoot,bounds,xNormal,-1,i,doorLintel);Face(wallsRoot,bounds,xNormal,1,i,doorLintel);}
             }
-            for(int i=0;i<3;i++)
+            foreach(var chamber in puzzle.Chambers)
             {
-                if(puzzle.Chambers[i].Entrance.Panel.name!="Moving carrier")EchoDoorModuleBuilder.Mount(puzzle.Chambers[i].Entrance,"01_Basic");
-                if(puzzle.Doors[i].Door.Panel.name!="Moving carrier")EchoDoorModuleBuilder.Mount(puzzle.Doors[i].Door,i<2?"05_Diagonal":"01_Basic");
-                puzzle.Doors[i].ResetDoor();puzzle.Chambers[i].ResetChamber();
+                if(chamber.Entrance.Panel.name!="Moving carrier")EchoDoorModuleBuilder.Mount(chamber.Entrance,"01_Basic");
+                chamber.ResetChamber();
             }
+            foreach(var door in puzzle.Doors)
+            {
+                if(door.Door.Panel.name!="Moving carrier")EchoDoorModuleBuilder.Mount(door.Door,door.LatchUntilReset?"05_Diagonal":"01_Basic");
+                door.ResetDoor();
+            }
+            if(puzzle.BridgeGate && puzzle.BridgeGate.Panel.name!="Moving carrier")EchoDoorModuleBuilder.Mount(puzzle.BridgeGate,"05_Diagonal");
             WallReturns(Group("Structural returns",root),structures,doors);
             if(AssetDatabase.LoadAssetAtPath<GameObject>(EchoWallWearBuilder.Prefab("Scuffs")))EchoWallWearBuilder.Layout(env);
             foreach(var door in doors)FitDoorCasings(door);

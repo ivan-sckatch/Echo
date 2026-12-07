@@ -92,8 +92,6 @@ namespace EchoGame.Editor
             simulation.PlayerBeamMaterial=ScanMat("Player scan beam");simulation.EchoBeamMaterial=ScanMat("Echo scan beam");cycles.Scanning=simulation;
             var interaction=playerObject.AddComponent<PlayerInteraction>();interaction.Game=game;interaction.View=camera;game.Interaction=interaction;
             cycles.UI=EchoUIBuilder.Install(game,cycles);cycles.UI.GetComponent<UIEventBridge>().ContextSource=level;
-            var hud=Object.FindAnyObjectByType<HUDController>();var status=Node("Checkpoint status",hud.gameObject).AddComponent<TextMeshProUGUI>();status.font=font;status.fontSize=20;status.color=UITheme.Text;status.alignment=TextAlignmentOptions.BottomLeft;
-            var rt=status.rectTransform;rt.anchorMin=rt.anchorMax=rt.pivot=Vector2.zero;rt.anchoredPosition=new Vector2(38,110);rt.sizeDelta=new Vector2(1300,60);level.Status=status;
             // Device names, functions and timings belong to scanner inspection, without world-space signs.
             RenderSettings.ambientMode=AmbientMode.Flat;RenderSettings.ambientLight=new Color(.65f,.69f,.75f);
             foreach(float y in new[]{5f,13f,22f}) {var light=Node("Shaft light",lights).AddComponent<Light>();light.type=LightType.Point;light.transform.position=new Vector3(0,y,0);light.intensity=5;light.range=28;}

@@ -9,9 +9,16 @@ namespace EchoGame
         public PulseButton[] Buttons;
         public TimedDoor[] Doors;
         public ChamberIsolation[] Chambers;
-        public TMPro.TMP_Text Controls;
+        public PressurePlate BridgePlate;
+        public BoxCollider BridgeDeck;
+        public BoxCollider BridgeLanding;
+        public DoorController BridgeGate;
+        public TMPro.TMP_Text[] FragmentSignals;
+        public bool BridgeLatched { get; private set; }
+        public bool HoldingBridgePlate => BridgePlate && BridgePlate.Contains(Cycles.Player.Feet);
+        float bridgeFragmentEnd = -1;
         public bool IsResearch => researchSuspended;
-        bool researchSuspended, taught;
+        bool researchSuspended;
         public Material ScannerMaterial;
         ScanVisualController scanVisual;
         PulseButton lastAnalysis;
@@ -34,7 +41,6 @@ namespace EchoGame
         public void EnterResearch()
         {
             Cycles.Restart(false, false); Cycles.Echoes.Evaluate(-1); researchSuspended = true; Cycles.Game.SetState(GameState.Research);
-            Cycles.Notify("ИССЛЕДОВАНИЕ · R — начать запись. ПКМ — анализ объектов. Механизмы отключены.");
         }
         public void StartCycle() { researchSuspended = false; Cycles.Restart(false); }
         public void ResetMechanisms()
@@ -42,7 +48,15 @@ namespace EchoGame
             researchSuspended = false; if (scanVisual) scanVisual.Hide();
             CurrentRejection = null; foreach (var d in Doors) d.ResetDoor(); foreach (var b in Buttons) b.ResetButton();
             if (Chambers != null) foreach (var chamber in Chambers) chamber.ResetChamber();
-            if (!taught) { taught = true; Cycles.Notify("F — кнопка. R — начать запись, повторное R — сохранить фрагмент. Tab — временная шкала."); }
+            if (BridgePlate)
+            {
+                BridgeLatched = false;
+                bridgeFragmentEnd = -1;
+                BridgePlate.SetActive(false);
+                BridgeGate.ResetMechanism();
+                SetBridgeDeck(false);
+                RefreshFragmentSignals();
+            }
         }
         public void Reject(string reason, float start, float end, int id)
         { CurrentRejection = new RecordingRejection { Reason = reason, Start = start, End = end, RecordingId = id }; Cycles.Notify(reason + $" · Эхо {id:00}: {start:0.0}–{end:0.0} с"); }
@@ -56,16 +70,57 @@ namespace EchoGame
             if (!ReferenceEquals(InteractionAccess.Trace(origin, direction, access.Range, access.Mask), button)) return;
             int before = button.PressCount; button.Press(action.Time); if (button.PressCount > before) Cycles.MarkEchoUsed(echo.Id);
         }
-        public void Tick(float dt) { Analyze(); foreach (var d in Doors) d.Tick(Cycles.Elapsed, dt, Cycles.Player.Feet); if (Chambers != null) foreach (var chamber in Chambers) chamber.Tick(dt); foreach (var b in Buttons) b.Refresh(Cycles.Elapsed); }
+        public void Tick(float dt)
+        {
+            if (BridgePlate) TickBridge(dt);
+            Analyze();
+            foreach (var d in Doors) d.Tick(Cycles.Elapsed, dt, Cycles.Player.Feet);
+            if (Chambers != null) foreach (var chamber in Chambers) chamber.Tick(dt);
+            foreach (var b in Buttons) b.Refresh(Cycles.Elapsed);
+        }
+
+        void TickBridge(float dt)
+        {
+            // Movement precedes this tick. Count arrival while the previous deck pose still applies.
+            if (BridgeGate.Command && BridgeLanding.bounds.Contains(Cycles.Player.Feet)) BridgeLatched = true;
+            BridgePlate.Evaluate(Cycles.Player, Cycles.Echoes);
+            foreach (var echo in Cycles.Echoes.Echoes)
+            {
+                if (!echo.IsActive || !BridgePlate.Contains(echo.Feet)) continue;
+                Cycles.MarkEchoUsed(echo.Id);
+                foreach (var fragment in echo.Recording.Fragments)
+                    if (fragment.IsActiveAt(Cycles.Elapsed)) bridgeFragmentEnd = fragment.EndTime;
+            }
+            bool deployed = BridgeLatched || BridgePlate.IsActive;
+            SetBridgeDeck(deployed);
+            BridgeGate.SetCommand(deployed);
+            BridgeGate.Tick(dt, Cycles.Player.Feet);
+            RefreshFragmentSignals();
+        }
+
+        void SetBridgeDeck(bool deployed)
+        {
+            var position = BridgeDeck.transform.localPosition;
+            position.y = deployed ? -.16f : -1.65f;
+            BridgeDeck.transform.localPosition = position;
+            BridgeDeck.enabled = deployed;
+        }
+
+        void RefreshFragmentSignals()
+        {
+            string text = bridgeFragmentEnd < 0 ? "МОСТ · ЖДЁТ ФРАГМЕНТ" :
+                Cycles.Elapsed < bridgeFragmentEnd ? "ЭХО ВОСПРОИЗВОДИТСЯ\nДождись конца фрагмента" :
+                "ФРАГМЕНТ ЗАВЕРШЁН\nМожно начать следующую запись";
+            foreach (var signal in FragmentSignals)
+                if (signal && signal.text != text) signal.text = text;
+        }
         public void ResearchTick(float dt)
         {
-            RefreshControls();
             Cycles.Player.Simulate(dt);
             Analyze();
         }
         void Analyze()
         {
-            RefreshControls();
             if (!scanVisual) scanVisual = ScanVisualController.Create(transform, "Analysis scanner", ScannerMaterial, .02f);
             var scanner = Cycles.Player.Scanner;
             var scan = scanner.ReadInput();
@@ -78,12 +133,6 @@ namespace EchoGame
                 if (!IsResearch && target && target != lastAnalysis) Cycles.Notify($"АНАЛИЗ · {target.Door.DoorLabel}: " + (target.Door.LatchUntilReset ? "открытие до сброса" : $"окно {target.Door.Window:0} с") + ". Камера изолируется.");
             }
             lastAnalysis = target; scanVisual.Render(scan, end, target);
-        }
-        void RefreshControls()
-        {
-            if (!Controls) return;
-            Controls.text = IsResearch ? "ИССЛЕДОВАНИЕ · R — начать запись · ПКМ — анализ · Tab — фрагменты" :
-                (Cycles.IsRecording ? "R — завершить и сохранить" : "R — начать запись") + " · F — кнопка · T — повтор\nTab — анализ · Del в анализе — удалить последний фрагмент · Backspace — исследование";
         }
         public void DeleteLast()
         { if (Cycles.Echoes.Echoes.Count > 0) { Cycles.Echoes.RemoveLastFragment(); Cycles.Notify("Последний фрагмент удалён."); } }

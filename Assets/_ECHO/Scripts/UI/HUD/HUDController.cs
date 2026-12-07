@@ -21,9 +21,17 @@ namespace EchoGame.UI
         static readonly System.Collections.Generic.HashSet<string> learnedHints = new System.Collections.Generic.HashSet<string>();
         bool interaction;
         Coroutine noticeRoutine;
+        TMP_Text checkpointStatus;
+        EchoIntroductionUI introduction;
+        bool introductionDismissed, research, gameplayVisible;
+        static readonly string[] sectionNames = { "ОСНОВАНИЕ", "ПЕРЕСТРОЙКА", "СОГЛАСОВАНИЕ" };
         public void Apply(UISnapshot data)
         {
+            research = data.ShowEchoIntroduction && data.IsResearch;
+            if (data.ShowEchoIntroduction && data.Phase == SessionPhase.Playing) introductionDismissed = true;
+            ShowIntroduction();
             Timer.Apply(data); Echoes.Apply(data); Recording.Apply(data);
+            ShowCheckpoint(data.CheckpointSection);
             if (data.LimitModel == EchoLimitModel.SavedRecordingsLimit && data.Capacity > 0 && data.Echoes.Count >= data.Capacity &&
                 (previousSaved < data.Capacity || previousCapacity != data.Capacity))
                 Notice("Лимит записей достигнут. Следующая запись заменит старейшую.", false);
@@ -54,8 +62,41 @@ namespace EchoGame.UI
                 noticeRect.anchoredPosition = new Vector2(0, Schedule ? Mathf.Max(234, ((RectTransform)Schedule.transform).rect.height + 100) : 234); noticeRect.sizeDelta = new Vector2(960, 94); NoticeText.fontSize = 28;
             }
         }
+        void ShowCheckpoint(int? section)
+        {
+            if (!section.HasValue)
+            {
+                if (checkpointStatus) checkpointStatus.gameObject.SetActive(false);
+                return;
+            }
+            if (!checkpointStatus)
+            {
+                checkpointStatus = Instantiate(Echoes.Count, transform, false);
+                checkpointStatus.name = "Checkpoint status";
+                checkpointStatus.fontSize = 20;
+                checkpointStatus.color = UITheme.Text;
+                checkpointStatus.alignment = TextAlignmentOptions.BottomLeft;
+                var rect = checkpointStatus.rectTransform;
+                rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.zero;
+                rect.anchoredPosition = new Vector2(38, 110);
+                rect.sizeDelta = new Vector2(640, 40);
+            }
+            checkpointStatus.gameObject.SetActive(true);
+            checkpointStatus.text = $"КОНТРОЛЬНАЯ ТОЧКА {section.Value}/2 · {sectionNames[section.Value]}";
+        }
+        void ShowIntroduction()
+        {
+            bool visible = gameplayVisible && ShowGameplayText && research && !introductionDismissed;
+            if (visible && !introduction) introduction = EchoIntroductionUI.Create(transform, NoticeText.font);
+            if (introduction && introduction.gameObject.activeSelf != visible) introduction.gameObject.SetActive(visible);
+        }
         public void Show(bool visible)
-        { Motion.Show(visible); Crosshair.SetVisible(visible); Prompt.SetAllowed(visible && ShowGameplayText); if (!visible || !ShowGameplayText) NoticePanel.Show(false); }
+        {
+            gameplayVisible = visible;
+            ShowIntroduction();
+            Motion.Show(visible); Crosshair.SetVisible(visible); Prompt.SetAllowed(visible && ShowGameplayText);
+            if (!visible || !ShowGameplayText) NoticePanel.Show(false);
+        }
         public void SetInteraction(bool available, string text) { available &= ShowGameplayText; interaction = available; Crosshair.SetInteractable(available); Prompt.SetPrompt(available, ShowGameplayText ? text : ""); }
         public void Notice(string text, bool error)
         {

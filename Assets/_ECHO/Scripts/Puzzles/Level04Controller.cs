@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using EchoGame.UI;
-using TMPro;
 using UnityEngine;
 namespace EchoGame
 {
@@ -10,7 +9,6 @@ namespace EchoGame
         public SecurityCameraController[] Cameras;
         public PhaseNode FirstNode, ExitNode;
         public DoorController FirstDoor, ExitDoor;
-        public TMP_Text Controls;
         public Transform BaitA, BaitB, BaitC, RoomSafe, ExitSafe, JumpStart, JumpEnd;
         readonly List<CaptureTarget> targets = new List<CaptureTarget>();
         public bool IsResearch { get; private set; }
@@ -29,19 +27,12 @@ namespace EchoGame
                 if (camera.Display) camera.Display.text = camera.CameraId + " · ИССЛЕДОВАНИЕ";
                 if (camera.Cone) camera.Cone.enabled = false;
             }
-            Cycles.Game.SetState(GameState.Research); RefreshControls();
-            Cycles.Notify("ИССЛЕДОВАНИЕ · R — начать запись. Камеры и механизмы отключены. ПКМ — анализ.");
+            Cycles.Game.SetState(GameState.Research);
         }
         public void StartCycle() { IsResearch = false; Cycles.Restart(false); }
         public void ResearchTick(float dt)
         {
-            Cycles.Player.Simulate(dt); Cycles.Scanning.Analyze(); RefreshControls();
-        }
-        void RefreshControls()
-        {
-            if (!Controls) return;
-            Controls.text = IsResearch ? "ИССЛЕДОВАНИЕ · R — начать запись · ПКМ — анализ · Tab — фрагменты" :
-                (Cycles.Player.Immobilized?"ЗАХВАТ · ":"")+(Cycles.IsRecording?"R — завершить и сохранить":"R — начать запись")+" · T — повтор\nПКМ — сканер · Space — прыжок · Tab — анализ · Del — удалить фрагмент · Backspace — исследование";
+            Cycles.Player.Simulate(dt); Cycles.Scanning.Analyze();
         }
         public void Reject(string reason,float start,float end,int id)
         { CurrentRejection=new RecordingRejection {Reason=reason,Start=start,End=end,RecordingId=id}; Cycles.Notify(reason+$" · Эхо {id:00}: {start:0.0}–{end:0.0} с"); }
@@ -61,7 +52,6 @@ namespace EchoGame
         {
             FirstDoor.SetCommand(FirstNode.HasActivated); ExitDoor.SetCommand(ExitNode.HasActivated);
             FirstDoor.Tick(dt,Cycles.Player.Feet); ExitDoor.Tick(dt,Cycles.Player.Feet);
-            RefreshControls();
         }
         public void ResetMechanisms()
         {

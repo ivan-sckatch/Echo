@@ -104,7 +104,10 @@ namespace EchoGame.UI
                 Phase = Game.State == GameState.Playing ? SessionPhase.Playing : Game.State == GameState.Paused ? SessionPhase.Paused :
                     Game.State == GameState.Timeline ? SessionPhase.Timeline : Game.State == GameState.LevelCompleted ? SessionPhase.Completed : SessionPhase.Resetting,
                 Echoes = list, Level = Cycles.LevelName, IsResearch = Cycles.IsResearch,
-                ShowIntroductionControls = ShowGameplayText && Cycles.Introduction,
+                Commands = GetHudCommands(),
+                ShowEchoIntroduction = ShowGameplayText && Cycles.Introduction,
+                PlayerCaptured = Cycles.SecurityPuzzle && Cycles.Player.Immobilized,
+                CheckpointSection = Cycles.GeometryPuzzle ? Cycles.GeometryPuzzle.ActiveSection : (int?)null,
                 NextScene = !string.IsNullOrEmpty(Cycles.NextLevelScene) ? Cycles.NextLevelScene :
                     SceneManager.GetActiveScene().name == "Level_01" && Application.CanStreamedLevelBeLoaded("Level_02") ? "Level_02" :
                     SceneManager.GetActiveScene().name == "Level_02" && Application.CanStreamedLevelBeLoaded("Level_03") ? "Level_03" :
@@ -124,6 +127,15 @@ namespace EchoGame.UI
             Changed?.Invoke(Current);
             foreach (var echo in list) if (echo.State == EchoState.SyncError && errors.Add(echo.Id))
             { SynchronizationError?.Invoke(echo.Id); Notice?.Invoke($"Эхо {echo.Id:00}: ошибка синхронизации", true); }
+        }
+        HudCommands GetHudCommands()
+        {
+            if (!ShowGameplayText) return HudCommands.None;
+            if (Cycles.Introduction) return HudCommands.ScanPulse;
+            if (Cycles.TimedPuzzle) return HudCommands.Fragments | HudCommands.Button;
+            if (Cycles.SecurityPuzzle) return HudCommands.Fragments | HudCommands.Jump;
+            if (Cycles.GeometryPuzzle) return HudCommands.Fragments | HudCommands.Lever;
+            return HudCommands.None;
         }
         public static IReadOnlyList<ActionInterval> BuildIntervals(EchoRecording recording, PressurePlate plate = null)
         {

@@ -6,6 +6,11 @@ namespace EchoGame.UI
     public enum UIState { Gameplay, Timeline, Paused, Settings, Completed, MainMenu, LevelSelect }
     public enum SessionPhase { Playing, Paused, Timeline, Completed, Resetting }
     public enum EchoLimitModel { SavedRecordingsLimit, ConcurrentEchoLimit }
+    [Flags]
+    public enum HudCommands
+    {
+        None = 0, ScanPulse = 1, Fragments = 2, Button = 4, Lever = 8, Jump = 16
+    }
     public sealed class RecordingRejection
     {
         public string Reason;
@@ -45,7 +50,10 @@ namespace EchoGame.UI
     public sealed class UISnapshot
     {
         public bool IsResearch;
-        public bool ShowIntroductionControls;
+        public bool ShowEchoIntroduction;
+        public HudCommands Commands;
+        public bool PlayerCaptured;
+        public int? CheckpointSection;
         public EchoLimitModel LimitModel;
         public int ConcurrentEchoCapacity, ActiveEchoCount;
         public RecordingRejection Rejection;

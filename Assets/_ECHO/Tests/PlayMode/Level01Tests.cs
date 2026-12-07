@@ -196,7 +196,7 @@ namespace EchoGame.Tests
             {
                 Assert.That(c.Game.State, Is.EqualTo(GameState.Research));
                 Assert.That(ui.HUD.Timer.Clock.text, Is.EqualTo("ИССЛЕДОВАНИЕ"));
-                Assert.That(ui.HUD.Timer.Cycle.text, Does.Contain("Q — сканировать").And.Contain("R — начать запись"));
+                Assert.That(ui.HUD.Timer.Cycle.text, Does.Contain("Q — сканировать").And.Contain("R — начать прохождение"));
                 var controller = c.Player.GetComponent<CharacterController>();
                 controller.Move(plate.transform.position - c.Player.Feet);
                 yield return WaitSeconds(.3f);

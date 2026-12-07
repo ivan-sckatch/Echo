@@ -10,8 +10,9 @@ namespace EchoGame.Tests
             var one = System.IO.File.ReadAllBytes("Assets/_ECHO/Scenes/Levels/Level_01.unity");
             var two = System.IO.File.ReadAllBytes("Assets/_ECHO/Scenes/Levels/Level_02.unity");
             EchoGame.Editor.Level03Builder.BuildScene(false); EchoGame.Editor.Level03Builder.BuildScene(false);
-            Assert.That(Object.FindObjectsByType<PulseButton>(FindObjectsSortMode.None).Length, Is.EqualTo(3));
-            Assert.That(Object.FindObjectsByType<TimedDoor>(FindObjectsSortMode.None).Length, Is.EqualTo(3));
+            Assert.That(Object.FindObjectsByType<PulseButton>(FindObjectsSortMode.None).Length, Is.EqualTo(1));
+            Assert.That(Object.FindObjectsByType<TimedDoor>(FindObjectsSortMode.None).Length, Is.EqualTo(1));
+            Assert.That(Object.FindAnyObjectByType<Level03Controller>().BridgePlate, Is.Not.Null);
             Assert.That(Object.FindObjectsByType<Canvas>(FindObjectsSortMode.None).Length, Is.EqualTo(1));
             Assert.That(System.IO.File.ReadAllBytes("Assets/_ECHO/Scenes/Levels/Level_01.unity"), Is.EqualTo(one));
             Assert.That(System.IO.File.ReadAllBytes("Assets/_ECHO/Scenes/Levels/Level_02.unity"), Is.EqualTo(two));

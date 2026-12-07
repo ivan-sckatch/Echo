@@ -1,5 +1,4 @@
 using EchoGame.UI;
-using TMPro;
 using UnityEngine;
 namespace EchoGame
 {
@@ -15,7 +14,6 @@ namespace EchoGame
         public GeometryTerminal[] Terminals;
         public PhaseNode FinalNode;
         public DoorController ExitDoor;
-        public TMP_Text Status;
         public int ActiveSection => Checkpoints.ActiveCheckpoint;
         public bool CanExit { get; private set; }
         public bool IsResearch { get; private set; }
@@ -24,10 +22,10 @@ namespace EchoGame
             Cycles.Restart(false, false); IsResearch = true; Cycles.Echoes.Evaluate(-1);
             foreach (var m in Checkpoints.Mechanisms) { m.SetCommand(true); m.Tick(10); }
             ExitDoor.SetCommand(true); ExitDoor.Tick(5, Cycles.Player.Feet);
-            Cycles.Game.SetState(GameState.Research); Refresh();
+            Cycles.Game.SetState(GameState.Research);
         }
         public void StartCycle() { IsResearch = false; Cycles.Restart(false); }
-        public void ResearchTick(float dt) { Cycles.Player.Simulate(dt); Cycles.Scanning.Analyze(); Refresh(); }
+        public void ResearchTick(float dt) { Cycles.Player.Simulate(dt); Cycles.Scanning.Analyze(); }
         public EchoLimitModel LimitModel => EchoLimitModel.ConcurrentEchoLimit;
         public int ConcurrentEchoCapacity => 2;
         public RecordingRejection CurrentRejection => null;
@@ -71,7 +69,7 @@ namespace EchoGame
             IsResearch = false;
             Checkpoints.ResetState(full); LiftSequenceStep=0;CanExit = false;
             foreach (var terminal in Terminals) terminal.ResetTerminal();
-            PlateA.SetActive(false); PlateB.SetActive(false); ExitDoor.ResetMechanism(); Refresh();
+            PlateA.SetActive(false); PlateB.SetActive(false); ExitDoor.ResetMechanism();
         }
         public void Tick(float dt)
         {
@@ -97,13 +95,8 @@ namespace EchoGame
             foreach (var m in Checkpoints.Mechanisms) m.Tick(dt);
             foreach (var t in Terminals) t.Refresh();
             ExitDoor.SetCommand(CanExit); ExitDoor.Tick(dt, Cycles.Player.Feet);
-            Checkpoints.Tick(dt); Refresh();
+            Checkpoints.Tick(dt);
             Checkpoints.TryActivateNext(Cycles.Player.Feet);
-        }
-        void Refresh()
-        {
-            if (Status) Status.text = $"КОНТРОЛЬНАЯ ТОЧКА {ActiveSection}/2 · " + new[] { "ОСНОВАНИЕ", "ПЕРЕСТРОЙКА", "СОГЛАСОВАНИЕ" }[ActiveSection] +
-                (IsResearch ? "\nИССЛЕДОВАНИЕ · R — начать запись · ПКМ — анализ" : "\nR — запись / сохранить · T — повтор · F — рычаг · ПКМ — сканер · Tab — следы");
         }
     }
 }

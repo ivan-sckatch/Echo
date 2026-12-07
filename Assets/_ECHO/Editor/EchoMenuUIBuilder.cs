@@ -1,4 +1,5 @@
 using EchoGame.UI;
+using UnityEditor;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -94,6 +95,49 @@ namespace EchoGame.Editor
             menu.SixthLevel = TextButton(content, "06 · Разрыв", 420, 690, 720, 35);
             menu.Back = TextButton(content, "Назад", 420, 790, 720, 32);
             return menu;
+        }
+        static LevelCompleteUI BuildCompletionMenu(Transform root)
+        {
+            var motion = MenuGroup("Level complete", root, .56f);
+            var menu = motion.gameObject.AddComponent<LevelCompleteUI>(); menu.Motion = motion;
+            var content = MenuContent("Completion composition", motion, new Vector2(1600, 960));
+            Title(content, "УРОВЕНЬ ПРОЙДЕН", 140, 112, 1320, 108);
+            menu.Summary = MenuLabel(content, "", 30, 250, 286, 1100, 200);
+            menu.Summary.alignment = TextAlignmentOptions.Center;
+            menu.Summary.lineSpacing = 8;
+            var commands = Rect("Result commands", content);
+            Place(commands, new Vector2(0, 1), new Vector2(520, -555), new Vector2(600, 240));
+            var layout = commands.gameObject.AddComponent<VerticalLayoutGroup>();
+            layout.childAlignment = TextAnchor.UpperLeft; layout.spacing = 14;
+            layout.childControlWidth = false; layout.childControlHeight = false;
+            layout.childForceExpandWidth = false; layout.childForceExpandHeight = false;
+            menu.NextLevel = TextButton(commands, "Следующий уровень", 0, 0, 600, 35);
+            menu.Replay = TextButton(commands, "Пройти ещё раз", 0, 0, 600, 35);
+            menu.MainMenu = TextButton(commands, "Главное меню", 0, 0, 600, 35);
+            StyleCompletionReadability(menu);
+            return menu;
+        }
+        static void StyleCompletionReadability(LevelCompleteUI menu)
+        {
+            menu.Motion.GetComponent<Image>().color = new Color(.018f, .025f, .03f, .8f);
+            var title = menu.GetComponentInChildren<UIStrokeTitle>(true);
+            title.Stroke = 3.4f;
+            var shadow = title.GetComponent<Shadow>();
+            if (!shadow) shadow = title.gameObject.AddComponent<Shadow>();
+            shadow.effectColor = new Color(0, 0, 0, .8f); shadow.effectDistance = new Vector2(0, -2);
+            menu.Summary.fontSize = 36;
+            foreach (var button in new[] { menu.NextLevel, menu.Replay, menu.MainMenu })
+                button.GetComponentInChildren<TMP_Text>(true).fontSize = 38;
+        }
+        public static void RefreshCompletionReadability()
+        {
+            var root = PrefabUtility.LoadPrefabContents(PrefabPath);
+            try
+            {
+                StyleCompletionReadability(root.GetComponent<UIManager>().Complete);
+                PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);
+            }
+            finally { PrefabUtility.UnloadPrefabContents(root); }
         }
         static Slider ThinSlider(Transform parent, float x, float y, float min, float max)
         {

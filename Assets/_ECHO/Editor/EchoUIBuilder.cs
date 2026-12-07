@@ -355,14 +355,7 @@ namespace EchoGame.Editor
             return BuildLevelSelection(root);
         }
         static LevelCompleteUI BuildComplete(Transform root)
-        {
-            var motion = Group("Level complete", root, true); var menu = motion.gameObject.AddComponent<LevelCompleteUI>(); menu.Motion = motion;
-            var panel = MenuPanel(motion, "УРОВЕНЬ ПРОЙДЕН", 630);
-            menu.Summary = Label(panel, "", 29, 44, 128, 672, 150);
-            menu.NextLevel = Button(panel, "Следующий уровень", 44, 320, 672);
-            menu.Replay = Button(panel, "Пройти ещё раз", 44, 408, 672);
-            menu.MainMenu = Button(panel, "Главное меню", 44, 496, 672); return menu;
-        }
+            => BuildCompletionMenu(root);
         static Slider Slider(Transform parent, float x, float y, float min, float max)
         {
             var bg = Image("Slider", parent, new Color(.14f, .23f, .28f)); bg.raycastTarget = true;

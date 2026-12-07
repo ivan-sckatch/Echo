@@ -9,18 +9,20 @@ namespace EchoGame.UI
         public Material Blur;
         RawImage image;
         RenderTexture snapshot;
-        public void Show(bool visible)
+        bool softened;
+        public void Show(bool visible, bool soften = false)
         {
             if (!image) image = GetComponent<RawImage>();
             if (!visible) { image.enabled = false; Release(); return; }
-            if (!snapshot) Capture();
+            if (!snapshot || softened != soften) { Release(); Capture(soften); softened = soften; }
             image.enabled = snapshot; image.texture = snapshot;
         }
-        void Capture()
+        void Capture(bool soften)
         {
             var source = Camera.main ? Camera.main : Object.FindAnyObjectByType<Camera>();
             if (!source) return;
-            int width = Mathf.Max(640, Screen.width / 2), height = Mathf.Max(360, Screen.height / 2);
+            int width = soften ? Mathf.Max(160, Screen.width / 8) : Mathf.Max(640, Screen.width / 2);
+            int height = soften ? Mathf.Max(90, Screen.height / 8) : Mathf.Max(360, Screen.height / 2);
             var temporary = RenderTexture.GetTemporary(width, height, 24, RenderTextureFormat.ARGB32);
             var go = new GameObject("Paused scene snapshot") { hideFlags = HideFlags.HideAndDontSave };
             var camera = go.AddComponent<Camera>(); camera.enabled = false;
@@ -36,7 +38,16 @@ namespace EchoGame.UI
                 if (Blur)
                 {
                     var intermediate = RenderTexture.GetTemporary(width, height, 0, RenderTextureFormat.ARGB32);
-                    try { Graphics.Blit(temporary, intermediate, Blur); Graphics.Blit(intermediate, snapshot, Blur); }
+                    try
+                    {
+                        int passes = soften ? 8 : 2;
+                        for (int pass = 0; pass < passes; pass++)
+                        {
+                            var input = pass % 2 == 0 ? temporary : intermediate;
+                            var output = pass == passes - 1 ? snapshot : pass % 2 == 0 ? intermediate : temporary;
+                            Graphics.Blit(input, output, Blur);
+                        }
+                    }
                     finally { RenderTexture.ReleaseTemporary(intermediate); }
                 }
                 else Graphics.Blit(temporary, snapshot);

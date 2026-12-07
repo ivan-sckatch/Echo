@@ -59,15 +59,16 @@ namespace EchoGame.UI
         {
             snapshot = data; HUD.Apply(data);
             UIState target = data.Phase == SessionPhase.Completed ? UIState.Completed : data.Phase == SessionPhase.Paused ? UIState.Paused : data.Phase == SessionPhase.Timeline ? UIState.Timeline : UIState.Gameplay;
+            // Hide an unavailable next level before selecting the first result command.
+            if (target == UIState.Completed) Complete.Apply(data);
             if ((!hasState || State != target) && (State != UIState.Settings || target != UIState.Paused)) SetState(target);
             if (State == UIState.Timeline) Timeline.Apply(data);
-            if (State == UIState.Completed) Complete.Apply(data);
         }
         public void SetState(UIState state)
         {
             State = state;
             hasState = true;
-            if (Backdrop) Backdrop.Show(state == UIState.Paused || state == UIState.Settings || state == UIState.LevelSelect);
+            if (Backdrop) Backdrop.Show(state == UIState.Paused || state == UIState.Settings || state == UIState.LevelSelect || state == UIState.Completed, state == UIState.Completed);
             HUD.Show(state == UIState.Gameplay);
             Timeline.Motion.Show(state == UIState.Timeline);
             Main.Motion.Show(state == UIState.MainMenu);

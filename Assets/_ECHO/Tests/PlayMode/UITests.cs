@@ -284,7 +284,7 @@ namespace EchoGame.Tests
                     cycles.Introduction.EnterResearch();
                     yield return null;
                     AssertLabelFits(ui.HUD.Timer.Clock);
-                    AssertLabelFits(ui.HUD.Timer.Cycle);
+                    AssertLabelFits(ui.HUD.Timer.Cycle, expectedLines: 2);
                     yield return Level02Tests.CaptureWorld(ui, $"L01_Research_{scale * 100:0}");
                     cycles.Introduction.StartCycle();
                     yield return null;
@@ -294,13 +294,131 @@ namespace EchoGame.Tests
             }
             finally { UISettingsManager.Save(JsonUtility.FromJson<UISettingsData>(original), false); }
 
-            static void AssertLabelFits(TMP_Text label)
+        }
+        [UnityTest] public IEnumerator Level01ExplainsEchoBeforeTheFirstCycle()
+        {
+            string original = JsonUtility.ToJson(UISettingsManager.Current);
+            try
             {
-                label.ForceMeshUpdate();
-                Assert.That(label.textInfo.lineCount, Is.EqualTo(1), label.text);
-                Assert.That(label.preferredWidth, Is.LessThanOrEqualTo(label.rectTransform.rect.width), label.text);
-                Assert.That(label.preferredHeight, Is.LessThanOrEqualTo(label.rectTransform.rect.height), label.text);
+                var settings = JsonUtility.FromJson<UISettingsData>(original);
+                settings.Animations = true;
+                UISettingsManager.Save(settings, false);
+                yield return SceneManager.LoadSceneAsync("Level_01");
+                yield return null;
+                ui = Object.FindAnyObjectByType<UIManager>();
+                cycles = Object.FindAnyObjectByType<TimeCycleManager>();
+                var lesson = ui.HUD.GetComponentInChildren<EchoIntroductionUI>(true);
+                Assert.That(lesson, Is.Not.Null);
+                Assert.That(lesson.gameObject.activeSelf, Is.True);
+                var phase = lesson.transform.Find("Phase").GetComponent<TMP_Text>();
+                Assert.That(phase.text, Is.EqualTo("Запись"));
+                AssertLabelFits(lesson.transform.Find("Explanation").GetComponent<TMP_Text>(), expectedLines: 2);
+                var echo = lesson.transform.Find("Routes/Эхо");
+                Assert.That(echo.gameObject.activeSelf, Is.False);
+                cycles.Game.TogglePause();
+                Assert.That(lesson.gameObject.activeSelf, Is.False);
+                yield return new WaitForSecondsRealtime(.25f);
+                cycles.Game.Resume();
+                Assert.That(phase.text, Is.EqualTo("Запись"));
+                yield return new WaitForSecondsRealtime(4.1f);
+                Assert.That(phase.text, Is.EqualTo("Следующий цикл"));
+                Assert.That(echo.gameObject.activeSelf, Is.True);
+                var player = (RectTransform)lesson.transform.Find("Routes/Ты");
+                Assert.That(player.anchoredPosition.y, Is.LessThan(((RectTransform)echo).anchoredPosition.y));
+                Assert.That(cycles.Elapsed, Is.Zero);
+                Assert.That(cycles.Echoes.Echoes, Is.Empty);
+                yield return Level02Tests.CaptureWorld(ui, "L01_EchoIntroduction");
+
+                cycles.Introduction.StartCycle();
+                Assert.That(lesson.gameObject.activeSelf, Is.False);
+                cycles.Introduction.EnterResearch();
+                Assert.That(lesson.gameObject.activeSelf, Is.False, "The lesson has already played for this visit");
+
+                settings.Animations = false;
+                UISettingsManager.Save(settings, false);
+                yield return SceneManager.LoadSceneAsync("Level_01");
+                yield return null;
+                ui = Object.FindAnyObjectByType<UIManager>();
+                cycles = Object.FindAnyObjectByType<TimeCycleManager>();
+                lesson = ui.HUD.GetComponentInChildren<EchoIntroductionUI>();
+                Assert.That(lesson.transform.Find("Phase").GetComponent<TMP_Text>().text, Is.EqualTo("Следующий цикл"));
+                cycles.Introduction.StartCycle();
+                Assert.That(lesson.gameObject.activeSelf, Is.False);
+                Assert.That(cycles.IsRecording, Is.True);
             }
+            finally { UISettingsManager.Save(JsonUtility.FromJson<UISettingsData>(original), false); }
+        }
+        [UnityTest] public IEnumerator CampaignHUDUsesTheSameControlsLayoutAndRespectsEachLevel()
+        {
+            string original = JsonUtility.ToJson(UISettingsManager.Current);
+            try
+            {
+                var cases = new[]
+                {
+                    ("Level_03", "F — кнопка"),
+                    ("Level_04", "Space — прыжок"),
+                    ("Level_05_Soglasie", "F — рычаг")
+                };
+                foreach (var (scene, action) in cases)
+                {
+                    yield return SceneManager.LoadSceneAsync(scene);
+                    yield return null;
+                    ui = Object.FindAnyObjectByType<UIManager>();
+                    cycles = Object.FindAnyObjectByType<TimeCycleManager>();
+                    var label = ui.HUD.Timer.Cycle;
+                    Assert.That(cycles.Game.State, Is.EqualTo(GameState.Research));
+                    Assert.That(label.text, Is.EqualTo("ПКМ — анализ\nR — начать прохождение\nTab — следы"));
+                    Assert.That(ui.HUD.transform.Find("Level03 controls"), Is.Null);
+                    Assert.That(ui.HUD.transform.Find("Level04 controls"), Is.Null);
+                    if (cycles.GeometryPuzzle)
+                    {
+                        var status = ui.HUD.transform.Find("Checkpoint status").GetComponent<TMP_Text>();
+                        Assert.That(status.text, Is.EqualTo("КОНТРОЛЬНАЯ ТОЧКА 0/2 · ОСНОВАНИЕ"));
+                    }
+                    foreach (float scale in new[] { .75f, 1f, 1.25f })
+                    {
+                        var settings = JsonUtility.FromJson<UISettingsData>(original);
+                        settings.Scale = scale;
+                        settings.Animations = false;
+                        UISettingsManager.Save(settings, false);
+                        yield return null;
+                        AssertLabelFits(label, expectedLines: 3);
+                    }
+                    yield return Level02Tests.CaptureWorld(ui, $"SharedHUD_{scene}_Research");
+                    cycles.Game.SetState(GameState.Timeline);
+                    Assert.That(ui.Timeline.Summary.text, Does.Contain("Del — удалить последний фрагмент"));
+                    cycles.Game.Resume();
+                    Assert.That(cycles.Game.State, Is.EqualTo(GameState.Research));
+                    cycles.ResearchLevel.StartCycle();
+                    if (!cycles.IsRecording) cycles.ToggleRecording();
+                    Assert.That(label.text, Does.Contain(action).And.Contain("ПКМ — сканер"));
+                    AssertLabelFits(label, expectedLines: 4);
+                    AssertLabelFits(ui.HUD.Recording.Status);
+                    Assert.That(ui.HUD.Recording.Status.text, Does.Contain("R — сохранить фрагмент"));
+                    yield return Level02Tests.CaptureWorld(ui, $"SharedHUD_{scene}_Playing");
+                    cycles.Game.TogglePause();
+                    Assert.That(ui.State, Is.EqualTo(UIState.Paused));
+                    cycles.Game.Resume();
+                    Assert.That(label.text, Does.Contain(action));
+                }
+
+                yield return SceneManager.LoadSceneAsync("Level_06");
+                yield return null;
+                ui = Object.FindAnyObjectByType<UIManager>();
+                cycles = Object.FindAnyObjectByType<TimeCycleManager>();
+                Assert.That(ui.HUD.Timer.Clock.text, Is.EqualTo("ИССЛЕДОВАНИЕ"));
+                Assert.That(ui.HUD.Timer.Cycle.text, Is.Empty);
+                cycles.ResearchLevel.StartCycle();
+                Assert.That(ui.HUD.Recording.Status.text, Is.EqualTo("● ЗАПИСЬ"));
+            }
+            finally { UISettingsManager.Save(JsonUtility.FromJson<UISettingsData>(original), false); }
+        }
+        static void AssertLabelFits(TMP_Text label, int expectedLines = 1)
+        {
+            label.ForceMeshUpdate();
+            Assert.That(label.textInfo.lineCount, Is.EqualTo(expectedLines), label.text);
+            Assert.That(label.preferredWidth, Is.LessThanOrEqualTo(label.rectTransform.rect.width), label.text);
+            Assert.That(label.preferredHeight, Is.LessThanOrEqualTo(label.rectTransform.rect.height), label.text);
         }
         static void AssertInside(RectTransform rect, Camera camera, Vector2Int size)
         {
@@ -320,7 +438,9 @@ namespace EchoGame.Tests
             var sampled = new HashSet<Color32>();
             for (int x = 20; x < texture.width; x += 37) for (int y = 20; y < texture.height; y += 37) sampled.Add(image.GetPixel(x, y));
             Assert.That(sampled.Count, Is.GreaterThan(4), "UI capture must contain rendered content, not a blank camera background");
-            string directory = name.StartsWith("L01_")
+            string directory = name.StartsWith("SharedHUD_")
+                ? "C:/Users/user/Desktop/4-ый курс/Диплом/.work-gdd/shared-campaign-hud-20261207/Captures"
+                : name.StartsWith("L01_")
                 ? "C:/Users/user/Desktop/4-ый курс/Диплом/.work-gdd/level01-introduction-20261207/Captures"
                 : "C:/Users/user/Desktop/4-ый курс/Диплом/.work-gdd/validation/2026-10-28-" + (name.StartsWith("L04_") ? "Level04" : "Level03") + "/Captures";
             Directory.CreateDirectory(directory); File.WriteAllBytes(directory + "/" + name + ".png", image.EncodeToPNG());

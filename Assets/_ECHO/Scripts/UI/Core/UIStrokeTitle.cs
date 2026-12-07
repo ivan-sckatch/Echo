@@ -85,6 +85,14 @@ namespace EchoGame.UI
                     if (c == 'Й') yield return Arc(200, 340, .35f, 1.16f, .17f, .08f);
                     break;
                 case 'К': yield return P(0, 0, 0, 1); yield return P(.7f, 1, 0, .45f, .7f, 0); break;
+                case 'Л': yield return P(0, 0, .08f, 0, .22f, 1, .7f, 1, .7f, 0); break;
+                case 'Д':
+                    yield return P(.08f, .08f, .22f, 1, .6f, 1, .6f, .08f);
+                    yield return P(0, -.08f, 0, .08f, .7f, .08f, .7f, -.08f); break;
+                case 'Ь':
+                    yield return P(0, 1, 0, 0, .35f, 0);
+                    yield return Arc(90, -90, .35f, .27f, .35f, .27f);
+                    yield return P(0, .54f, .35f, .54f); break;
             }
         }
     }

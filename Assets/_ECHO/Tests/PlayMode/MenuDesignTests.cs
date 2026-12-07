@@ -98,7 +98,7 @@ namespace EchoGame.Tests
                 yield return Capture(ui, "SettingsFromPause");
                 ui.Escape(); Assert.That(ui.State, Is.EqualTo(UIState.Paused));
                 ui.Pause.Resume.onClick.Invoke();
-                Assert.That(cycles.Game.State, Is.EqualTo(GameState.Playing));
+                Assert.That(cycles.Game.State, Is.EqualTo(GameState.Research));
                 Assert.That(Time.timeScale, Is.GreaterThan(0));
             }
             finally { UISettingsManager.Save(JsonUtility.FromJson<UISettingsData>(original), false); Time.timeScale = 1; }

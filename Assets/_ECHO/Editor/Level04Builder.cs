@@ -101,9 +101,6 @@ namespace EchoGame.Editor
             foreach(float z in new[]{23.85f,26.15f}) Cube("Jump edge",env,new Vector3(0,3.035f,z),new Vector3(4.3f,.07f,.12f),amber);
             var interaction=po.AddComponent<PlayerInteraction>();interaction.Game=game;interaction.View=view;game.Interaction=interaction;
             c.UI=EchoUIBuilder.Install(game,c);c.UI.GetComponent<UIEventBridge>().ContextSource=p;
-            var hud=root.GetComponentInChildren<HUDController>(true);var control=Node("Level04 controls");control.transform.SetParent(hud.transform,false);
-            var text=control.AddComponent<TextMeshProUGUI>();text.font=font;text.fontSize=21;text.color=UITheme.Text;text.alignment=TextAlignmentOptions.BottomLeft;
-            var rt=text.rectTransform;rt.anchorMin=rt.anchorMax=rt.pivot=Vector2.zero;rt.anchoredPosition=new Vector2(38,110);rt.sizeDelta=new Vector2(1350,90);p.Controls=text;
             RenderSettings.ambientMode=AmbientMode.Flat;RenderSettings.ambientLight=new Color(.6f,.64f,.69f);
             foreach(float z in new[]{3f,10,18,23,29,36,43}) { var light=Node("Atrium light",env).AddComponent<Light>();light.type=LightType.Point;light.range=12;light.intensity=2.5f;light.transform.position=new Vector3(0,z<12?2.7f:7,z); }
             ResearchInspectionBuilder.Clean(scene);

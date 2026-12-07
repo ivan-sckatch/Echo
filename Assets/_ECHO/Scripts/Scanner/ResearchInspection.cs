@@ -53,12 +53,23 @@ namespace EchoGame
                     if(hit.GetComponent<Renderer>()==checkpoints.CheckpointVisuals[i])
                     { title="КОНТРОЛЬНАЯ ТОЧКА "+(i+1);action="Фиксирует завершённую геометрию секции и начинает новую временную петлю.";return true; }
             }
+            if (cycles.TimedPuzzle && cycles.TimedPuzzle.BridgePlate)
+            {
+                var plate = cycles.TimedPuzzle.BridgePlate;
+                if (hit.transform.IsChildOf(plate.transform))
+                {
+                    title = "ПЛИТА МОСТА";
+                    action = "Поднимает мост, пока на плите стоит игрок или Эхо. Площадка за мостом фиксирует переход.";
+                    return true;
+                }
+            }
             var button = hit.GetComponentInParent<PulseButton>();
             if (button)
             {
                 int index = System.Array.IndexOf(cycles.TimedPuzzle.Buttons, button) + 1;
-                title = "ИМПУЛЬСНАЯ КНОПКА · " + index;
-                action = "F — открывает дверь " + index + (button.Door.LatchUntilReset ? " до сброса." : $" на {button.Door.Window:0.#} с.");
+                title = cycles.TimedPuzzle.BridgePlate ? "КНОПКА ВЫХОДА" : "ИМПУЛЬСНАЯ КНОПКА · " + index;
+                action = "F — открывает " + (cycles.TimedPuzzle.BridgePlate ? "выход" : "дверь " + index) +
+                    (button.Door.LatchUntilReset ? " до сброса." : $" на {button.Door.Window:0.#} с.");
                 if (button.Isolation) action += " Запирает вход в эту камеру до сброса.";
                 return true;
             }
@@ -86,7 +97,7 @@ namespace EchoGame
                 {
                     var timed = cycles.TimedPuzzle.Doors[i];
                     if (timed.Door != door) continue;
-                    title = "ИМПУЛЬСНАЯ ДВЕРЬ · " + (i + 1);
+                    title = cycles.TimedPuzzle.BridgePlate ? "ВЫХОДНОЙ ШЛЮЗ" : "ИМПУЛЬСНАЯ ДВЕРЬ · " + (i + 1);
                     action = $"Открывается кнопкой {i + 1}" + (timed.LatchUntilReset ? " до сброса." : $" на {timed.Window:0.#} с, затем закрывается.");
                     return true;
                 }

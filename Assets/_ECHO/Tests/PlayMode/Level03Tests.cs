@@ -35,8 +35,14 @@ namespace EchoGame.Tests
             }
             Assert.Fail("Blocked route at "+c.Player.Feet);
         }
-        IEnumerator Gallery(int index)
-        { yield return Walk(-10.5f,2); yield return Walk(-10.5f,p.Chambers[index].ObservationPoint.position.z); yield return Walk(-2,p.Chambers[index].ObservationPoint.position.z); }
+        IEnumerator ToBridgePlate()
+        {
+            yield return Walk(-10.5f, 2);
+            yield return Walk(-10.5f, 10);
+            yield return Walk(-2, 10);
+            yield return Walk(-2, 11);
+        }
+
         IEnumerator Aim(Vector3 target)
         {
             Vector3 d=target-c.Player.View.position;
@@ -54,92 +60,122 @@ namespace EchoGame.Tests
             p.StartCycle();cycle=c.CycleNumber;c.Player.Teleport(marker.transform);yield return Step;yield return Step;
             Assert.That(c.Game.State,Is.EqualTo(GameState.Playing));Assert.That(c.CycleNumber,Is.EqualTo(cycle+1));Assert.That(c.Echoes.Echoes[0].Recording,Is.SameAs(saved));Object.Destroy(marker);
         }
-        IEnumerator Record(int index,float start,float press,float end)
+        IEnumerator RecordBridge(float end = 10)
         {
-            yield return Gallery(index); yield return Aim(p.Buttons[index].transform.position);
-            yield return Until(start); c.ToggleRecording(); yield return Until(press); Press(index);
-            Assert.That(p.Chambers[index].Isolated,Is.True); yield return Until(end); c.SaveAndRestart(); Time.timeScale=8;
+            yield return ToBridgePlate();
+            yield return Until(6.5f);
+            c.ToggleRecording();
+            yield return Until(end);
+            c.SaveAndRestart();
+            Time.timeScale = 8;
+            Assert.That(c.Echoes.Echoes.Count, Is.EqualTo(1));
         }
-        [UnityTest] public IEnumerator ThreeRealFragmentsOneEchoAndMainRouteCompletes()
+
+        [UnityTest]
+        public IEnumerator TwoRealFragmentsOnOneEchoCompleteTheLevel()
         {
-            Assert.That(c.Game.State,Is.EqualTo(GameState.Research));
-            p.StartCycle(); Time.timeScale=8;
-            yield return Record(0,7,8,9); Assert.That(c.Echoes.Echoes.Count,Is.EqualTo(1));
-            yield return Record(1,11,12,13); Assert.That(c.Echoes.Echoes.Count,Is.EqualTo(1));
-            yield return Record(2,19,20,21);
-            var e=c.Echoes.Echoes[0]; Assert.That(e.Id,Is.EqualTo(1)); Assert.That(e.Recording.Fragments.Count,Is.EqualTo(3)); Assert.That(e.Recording.Actions.Count,Is.EqualTo(3));
-            yield return Walk(2,10.8f); yield return Until(9.5f);
-            Assert.That(e.IsActive,Is.False); Assert.That(p.Doors[0].Door.Command,Is.True);
-            yield return Walk(2,22.8f); yield return Until(13.5f);
-            Assert.That(p.Doors[1].Door.Command,Is.True); Assert.That(e.IsActive,Is.False);
-            yield return Walk(2,36.8f); yield return Until(20.5f);
-            Assert.That(p.Doors[2].Door.Command,Is.True);
-            yield return Aim(new Vector3(2,1.65f,43));
-            yield return Level02Tests.CaptureWorld(Object.FindAnyObjectByType<UIManager>(),"L03_FinalGate");
-            yield return Walk(2,42);
-            Assert.That(c.Game.State,Is.EqualTo(GameState.LevelCompleted)); Assert.That(c.Elapsed,Is.LessThan(26)); Assert.That(c.UsedEchoCount,Is.EqualTo(1));
-            foreach(var b in p.Buttons) Assert.That(b.PressCount,Is.EqualTo(1));
-            yield return UITests.CaptureShell(Object.FindAnyObjectByType<UIManager>(),"L03_Complete");
+            Assert.That(c.Game.State, Is.EqualTo(GameState.Research));
+            p.StartCycle();
+            Time.timeScale = 8;
+            yield return RecordBridge();
+            yield return Walk(2, 9.5f);
+            yield return Until(7);
+            Assert.That(p.BridgeDeck.enabled, Is.True);
+            Assert.That(p.FragmentSignals[0].text, Does.Contain("ВОСПРОИЗВОДИТСЯ"));
+            yield return Walk(2, 16.5f);
+            Assert.That(p.BridgeLatched, Is.True);
+            yield return Until(10.2f);
+            Assert.That(p.BridgeDeck.enabled, Is.True);
+            Assert.That(p.FragmentSignals[0].text, Does.Contain("ЗАВЕРШЁН"));
+            yield return Walk(-10.5f, 16.5f);
+            yield return Walk(-10.5f, 22);
+            yield return Walk(-2, 22);
+            Assert.That(p.FragmentSignals[1].text, Does.Contain("ЗАВЕРШЁН"));
+            yield return Aim(p.Buttons[0].transform.position);
+            c.ToggleRecording();
+            yield return Wait(.18f);
+            Press(0);
+            Assert.That(p.Chambers[0].Isolated, Is.True);
+            yield return Wait(.2f);
+            c.SaveAndRestart();
+            Time.timeScale = 8;
+
+            var echo = c.Echoes.Echoes[0];
+            Assert.That(echo.Id, Is.EqualTo(1));
+            Assert.That(echo.Recording.Fragments.Count, Is.EqualTo(2));
+            Assert.That(echo.Recording.Actions.Count, Is.EqualTo(1));
+            yield return Walk(2, 9.5f);
+            yield return Until(7);
+            yield return Walk(2, 16.5f);
+            yield return Walk(2, 22.8f);
+            yield return Until(echo.Recording.EndTime + .5f);
+            Assert.That(p.Doors[0].Door.Command, Is.True);
+            yield return Walk(2, 27);
+            Assert.That(c.Game.State, Is.EqualTo(GameState.LevelCompleted));
+            Assert.That(c.UsedEchoCount, Is.EqualTo(1));
         }
-        [UnityTest] public IEnumerator ResearchVisitsAllCamerasWindowsAndPreservesFragments()
+
+        [UnityTest]
+        public IEnumerator LateLandingKeepsTheBridgeDeployedAndResetRetractsIt()
         {
-            for(int i=0;i<3;i++)
-            {
-                if(i>0) { yield return Walk(-10.5f,p.Chambers[i-1].ObservationPoint.position.z); yield return Walk(-10.5f,p.Chambers[i].ObservationPoint.position.z); yield return Walk(-2,p.Chambers[i].ObservationPoint.position.z); }
-                else yield return Gallery(i);
-                yield return Aim(p.Buttons[i].transform.position); Press(i); c.ToggleRecording();
-                Assert.That(p.Buttons[i].PressCount,Is.Zero); Assert.That(c.IsRecording,Is.False); Assert.That(c.Elapsed,Is.Zero);
-                Vector3 origin=c.Player.View.position, door=p.Doors[i].Door.transform.position+Vector3.up*1.7f;
-                var hits=Physics.RaycastAll(origin,(door-origin).normalized,Vector3.Distance(origin,door)+.2f,~0,QueryTriggerInteraction.Ignore);
-                System.Array.Sort(hits,(a,b)=>a.distance.CompareTo(b.distance));
-                Assert.That(hits.Length,Is.GreaterThanOrEqualTo(2)); Assert.That(hits[0].collider,Is.SameAs(p.Chambers[i].Window));
-                Assert.That(hits[1].collider.transform.IsChildOf(p.Doors[i].Door.Panel),Is.True,"Observation must hit a leaf of the corresponding gate");
-                yield return Level02Tests.CaptureWorld(Object.FindAnyObjectByType<UIManager>(),"L03_Window_"+i);
-                // Window cannot be crossed by a physical character or used to reach a device behind it.
-                var blocker=c.Player.GetComponent<CharacterController>(); blocker.Move(Vector3.right*8); Assert.That(c.Player.Feet.x,Is.LessThan(0));
-                yield return Walk(-2,p.Chambers[i].ObservationPoint.position.z);
-            }
-            p.StartCycle(); Time.timeScale=8; yield return Record(0,7,8,9);
-            var saved=c.Echoes.Echoes[0].Recording; p.EnterResearch(); Assert.That(c.Echoes.Echoes[0].Recording,Is.SameAs(saved));
-            c.Game.SetState(GameState.Timeline); c.Game.Resume(); Assert.That(c.Game.State,Is.EqualTo(GameState.Research));
-            p.StartCycle(); Assert.That(c.Echoes.Echoes[0].Recording,Is.SameAs(saved));
+            p.StartCycle();
+            Time.timeScale = 8;
+            yield return RecordBridge();
+            yield return Walk(2, 9.5f);
+            yield return Until(7);
+            yield return Walk(2, 14.9f);
+            var echo = c.Echoes.Echoes[0];
+            yield return Until(echo.Recording.EndTime - .15f);
+            yield return Walk(2, 15.3f);
+            yield return Until(echo.Recording.EndTime + .08f);
+            Assert.That(echo.IsActive, Is.False);
+            Assert.That(p.BridgeLatched, Is.True);
+            Assert.That(p.BridgeDeck.enabled, Is.True);
+            c.Restart(false);
+            Assert.That(p.BridgeLatched, Is.False);
+            Assert.That(p.BridgeDeck.enabled, Is.False);
         }
-        [UnityTest] public IEnumerator EveryChamberLocksAndResetsNoSoloEscape()
+
+        [UnityTest]
+        public IEnumerator OverlappingPlateRecordingKeepsTheFirstFragment()
         {
-            for(int i=0;i<3;i++)
-            {
-                p.StartCycle(); Time.timeScale=8; yield return Gallery(i); yield return Aim(p.Buttons[i].transform.position); Press(i); yield return Wait(.5f);
-                Assert.That(p.Doors[i].Door.Command,Is.True); Assert.That(p.Chambers[i].Entrance.State,Is.EqualTo(DoorState.Closed));
-                Press(i); Assert.That(p.Buttons[i].PressCount,Is.EqualTo(1));
-                var cc=c.Player.GetComponent<CharacterController>();
-                for(int s=0;s<110;s++) { cc.Move(Vector3.left*c.Player.Speed*Time.fixedDeltaTime); yield return Step; }
-                Assert.That(c.Player.Feet.x,Is.GreaterThan(-8.9f));
-                if(i<2) { yield return Wait(6.3f); Assert.That(p.Doors[i].Door.Command,Is.True); }
-                else { yield return Wait(4.5f); Assert.That(p.Doors[2].Door.Command,Is.False); Assert.That(p.Doors[2].Door.State,Is.EqualTo(DoorState.Closed)); }
-                c.Restart(false); Time.timeScale=8;
-                foreach(var chamber in p.Chambers) { Assert.That(chamber.Isolated,Is.False); Assert.That(chamber.Entrance.State,Is.EqualTo(DoorState.Open)); }
-                foreach(var d in p.Doors) Assert.That(d.Door.Command,Is.False);
-            }
+            p.StartCycle();
+            Time.timeScale = 8;
+            yield return RecordBridge();
+            var saved = c.Echoes.Echoes[0].Recording;
+            yield return ToBridgePlate();
+            yield return Until(8);
+            c.ToggleRecording();
+            yield return Wait(.25f);
+            c.SaveAndRestart();
+            Assert.That(p.CurrentRejection, Is.Not.Null);
+            Assert.That(c.Echoes.Echoes[0].Recording, Is.SameAs(saved));
+            p.EnterResearch();
+            Assert.That(c.Echoes.Echoes[0].Recording, Is.SameAs(saved));
+            p.DeleteLast();
+            Assert.That(c.Echoes.Echoes.Count, Is.Zero);
         }
-        [UnityTest] public IEnumerator ConflictGapsDeletionResearchAndFullReset()
+
+        [UnityTest]
+        public IEnumerator ResearchPlateWindowAndPausedCycleRetainTheRecording()
         {
-            p.StartCycle(); Time.timeScale=8; yield return Record(0,7,8,9); yield return Record(1,11,12,13);
-            var saved=c.Echoes.Echoes[0].Recording;
-            yield return Gallery(1); yield return Aim(p.Buttons[1].transform.position);
-            yield return Until(11.5f);
-            c.ToggleRecording(); Press(1); yield return Wait(.3f); c.SaveAndRestart();
-            Assert.That(p.CurrentRejection,Is.Not.Null); Assert.That(c.Echoes.Echoes[0].Recording,Is.SameAs(saved));
-            p.EnterResearch(); Assert.That(c.Echoes.Echoes.Count,Is.EqualTo(1)); p.DeleteLast(); Assert.That(c.Echoes.Echoes[0].Recording.Fragments.Count,Is.EqualTo(1));
-            c.Restart(true); Assert.That(c.Echoes.Echoes.Count,Is.Zero);
-            c.Echoes.Add(saved.Fragments[0]); Assert.That(c.Echoes.Echoes[0].Id,Is.EqualTo(1));
-        }
-        [UnityTest] public IEnumerator PausedTimelineCrossedEventsAndExpiry()
-        {
-            p.StartCycle(); Time.timeScale=8; yield return Record(0,7,8,9);
-            c.Game.SetState(GameState.Paused); float t=c.Elapsed; yield return null; yield return null; Assert.That(c.Elapsed,Is.EqualTo(t));
-            c.Game.Resume(); c.Game.SetState(GameState.Timeline); yield return null; Assert.That(p.Buttons[0].PressCount,Is.Zero);
-            c.Game.Resume(); Time.timeScale=8; yield return Until(10); Assert.That(p.Buttons[0].PressCount,Is.EqualTo(1)); Assert.That(c.Echoes.Echoes[0].IsActive,Is.False); Assert.That(p.Doors[0].Door.Command,Is.True);
-            yield return Until(29.9f); yield return Wait(.3f); Assert.That(c.Elapsed,Is.LessThan(1)); Assert.That(c.Echoes.Echoes.Count,Is.EqualTo(1)); Assert.That(p.Buttons[0].PressCount,Is.Zero);
+            yield return ToBridgePlate();
+            Assert.That(p.BridgeDeck.enabled, Is.False);
+            Assert.That(c.Elapsed, Is.Zero);
+            Vector3 origin = c.Player.View.position;
+            Assert.That(Physics.Raycast(origin, Vector3.right, out var hit, 3f, ~0, QueryTriggerInteraction.Ignore), Is.True);
+            Assert.That(hit.collider.name, Is.EqualTo("Observation glass A"));
+            p.StartCycle();
+            Time.timeScale = 8;
+            yield return RecordBridge();
+            var recording = c.Echoes.Echoes[0].Recording;
+            c.Game.SetState(GameState.Paused);
+            float time = c.Elapsed;
+            yield return null;
+            Assert.That(c.Elapsed, Is.EqualTo(time));
+            c.Game.Resume();
+            p.EnterResearch();
+            Assert.That(c.Echoes.Echoes[0].Recording, Is.SameAs(recording));
         }
     }
 }

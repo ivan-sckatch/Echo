@@ -64,6 +64,7 @@ namespace EchoGame
             {
                 foreach (var echo in Echoes.Echoes) echo.ReplayEvents(Elapsed, TimedPuzzle);
                 TimedPuzzle.Tick(dt);
+                recordedMechanism |= IsRecording && TimedPuzzle.HoldingBridgePlate;
             }
             if (Scanning)
             {
@@ -120,7 +121,9 @@ namespace EchoGame
                             if (recording.StartTime < saved.EndTime && saved.StartTime < recording.EndTime)
                             {
                                 float start = Mathf.Max(recording.StartTime, saved.StartTime), end = Mathf.Min(recording.EndTime, saved.EndTime);
-                                if (TimedPuzzle) TimedPuzzle.Reject("Запись отклонена: пересечение интервалов", start, end, conflict.Id);
+                                if (TimedPuzzle) TimedPuzzle.Reject(TimedPuzzle.BridgePlate
+                                    ? "Эхо уже занято в этот момент. Начни запись после окончания фрагмента."
+                                    : "Запись отклонена: пересечение интервалов", start, end, conflict.Id);
                                 else if (SecurityPuzzle) SecurityPuzzle.Reject("Запись отклонена: пересечение интервалов", start, end, conflict.Id);
                                 else Notify("Запись отклонена: пересечение интервалов");
                                 break;
@@ -135,7 +138,14 @@ namespace EchoGame
             }
             Restart(false);
             if (!Introduction && !GeometryPuzzle && !PhysicsPuzzle && !echoHint && Echoes.Echoes.Count > 0)
-            { echoHint = true; Notification?.Invoke(TimedPuzzle ? "Эхо появится в начале сохранённого интервала и повторит нажатие F." : Scanning ? "Эхо воспроизводит ваш маршрут и применение сканера." : "Эхо повторяет ваш маршрут. Пока оно удерживает платформу, идите к выходу.", 9); }
+            {
+                echoHint = true;
+                Notification?.Invoke(TimedPuzzle ? (TimedPuzzle.BridgePlate
+                    ? "Эхо повторит запись. Пока оно на плите, переходи мост."
+                    : "Эхо появится в начале сохранённого интервала и повторит нажатие F.")
+                    : Scanning ? "Эхо воспроизводит ваш маршрут и применение сканера."
+                    : "Эхо повторяет ваш маршрут. Пока оно удерживает платформу, идите к выходу.", 9);
+            }
         }
         public void Notify(string message, float seconds = 8) => Notification?.Invoke(message, seconds);
         public void ToggleRecording()
