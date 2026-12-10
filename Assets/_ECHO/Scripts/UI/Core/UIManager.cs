@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 namespace EchoGame.UI
 {
@@ -7,6 +8,7 @@ namespace EchoGame.UI
     {
         public MonoBehaviour DataProvider;
         public bool IsMainMenu;
+        public Transform MenuCamera;
         public CanvasScaler Scaler;
         public UIMenuBackdrop Backdrop;
         public HUDController HUD;
@@ -22,6 +24,54 @@ namespace EchoGame.UI
         UIState returnState;
         UISnapshot snapshot;
         bool hasState;
+        Vector3 menuCameraPosition;
+        Quaternion menuCameraRotation;
+        Vector2 menuCameraSway;
+        bool menuHasFocus = true;
+
+        void Awake()
+        {
+            if (!IsMainMenu || !MenuCamera) return;
+            menuCameraPosition = MenuCamera.localPosition;
+            menuCameraRotation = MenuCamera.localRotation;
+        }
+
+        void LateUpdate()
+        {
+            if (!IsMainMenu || !MenuCamera) return;
+
+            var target = Vector2.zero;
+            bool animate = UISettingsManager.Current.Animations;
+            var mouse = Mouse.current;
+            if (animate && State == UIState.MainMenu && menuHasFocus && mouse != null)
+            {
+                var screen = new Rect(0, 0, Screen.width, Screen.height);
+                var pointer = mouse.position.ReadValue();
+                if (screen.Contains(pointer))
+                {
+                    target = new Vector2(
+                        EdgeInfluence(2f * pointer.x / screen.width - 1f),
+                        EdgeInfluence(2f * pointer.y / screen.height - 1f));
+                }
+            }
+
+            float blend = animate ? 1f - Mathf.Exp(-8f * Time.unscaledDeltaTime) : 1f;
+            menuCameraSway = Vector2.Lerp(menuCameraSway, target, blend);
+            float x = menuCameraSway.x;
+            float y = menuCameraSway.y;
+            MenuCamera.SetLocalPositionAndRotation(
+                menuCameraPosition + menuCameraRotation * new Vector3(.065f * x, .035f * y, 0f),
+                menuCameraRotation * Quaternion.Euler(-.9f * y, 1.5f * x, -.45f * x));
+        }
+
+        void OnApplicationFocus(bool hasFocus) => menuHasFocus = hasFocus;
+
+        static float EdgeInfluence(float axis)
+        {
+            float edge = Mathf.InverseLerp(.55f, 1f, Mathf.Abs(axis));
+            return Mathf.Sign(axis) * Mathf.SmoothStep(0f, 1f, edge);
+        }
+
         void Start()
         {
             Provider = DataProvider as IUIDataProvider; Commands = DataProvider as IUICommands;

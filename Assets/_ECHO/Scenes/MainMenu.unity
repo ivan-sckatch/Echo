@@ -1080,6 +1080,10 @@ PrefabInstance:
       propertyPath: IsMainMenu
       value: 1
       objectReference: {fileID: 0}
+    - target: {fileID: 3803992343479243192, guid: 59f2ab487f091d244a247988e224667c, type: 3}
+      propertyPath: MenuCamera
+      value:
+      objectReference: {fileID: 1164430038}
     - target: {fileID: 4012412225464452786, guid: 59f2ab487f091d244a247988e224667c, type: 3}
       propertyPath: m_Name
       value: EchoUI
@@ -1418,8 +1422,8 @@ Transform:
   m_GameObject: {fileID: 661923284}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 3.35, y: 1.9, z: 15.05}
-  m_LocalScale: {x: 1.15, y: 3.8, z: 0.3}
+  m_LocalPosition: {x: 3.405, y: 1.9, z: 14.865}
+  m_LocalScale: {x: 1.04, y: 3.8, z: 0.67}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 780068349}
@@ -4564,8 +4568,8 @@ Transform:
   m_GameObject: {fileID: 1861160898}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -0.85, y: 1.9, z: 15.05}
-  m_LocalScale: {x: 1.15, y: 3.8, z: 0.3}
+  m_LocalPosition: {x: -0.905, y: 1.9, z: 14.865}
+  m_LocalScale: {x: 1.04, y: 3.8, z: 0.67}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 780068349}
@@ -4669,7 +4673,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 1.25, y: 3.65, z: 15.05}
-  m_LocalScale: {x: 3.1, y: 0.3, z: 0.3}
+  m_LocalScale: {x: 3.3, y: 0.3, z: 0.3}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 780068349}

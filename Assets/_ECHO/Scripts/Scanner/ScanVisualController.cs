@@ -24,7 +24,9 @@ namespace EchoGame
             HitMarker.gameObject.SetActive(frame.Enabled && target);
             if (!frame.Enabled) return;
             Vector3 right = Vector3.Cross(Vector3.up, frame.Direction).normalized;
-            Beam.SetPosition(0, frame.Origin + frame.Direction * .35f + right * .12f - Vector3.up * .1f);
+            float distance = Vector3.Dot(end - frame.Origin, frame.Direction);
+            float startOffset = Mathf.Clamp01(distance / .7f);
+            Beam.SetPosition(0, frame.Origin + (frame.Direction * .35f + right * .12f - Vector3.up * .1f) * startOffset);
             Beam.SetPosition(1, end); HitMarker.position = end;
         }
         public void Hide() { Beam.enabled = false; HitMarker.gameObject.SetActive(false); }

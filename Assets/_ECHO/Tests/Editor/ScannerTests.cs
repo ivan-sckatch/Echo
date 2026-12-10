@@ -66,6 +66,73 @@ namespace EchoGame.Tests
             }
             finally { if (wall) Object.DestroyImmediate(wall); Object.DestroyImmediate(go); }
         }
+
+        [Test]
+        public void DownwardScanSkipsItsOwnCollidersAndStopsAtTheFirstSurface()
+        {
+            var emitter = new GameObject("Test emitter");
+            var capsule = emitter.AddComponent<CharacterController>();
+            capsule.height = 1.8f;
+            capsule.center = Vector3.up * .9f;
+            capsule.radius = .32f;
+            var child = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            child.transform.SetParent(emitter.transform, false);
+            child.transform.localPosition = Vector3.up * 1.9f;
+            child.transform.localScale = Vector3.one * .1f;
+            var floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            var nodeObject = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            try
+            {
+                emitter.transform.position = new Vector3(1000, 0, 1000);
+                floor.transform.position = emitter.transform.position + Vector3.down * .5f;
+                nodeObject.transform.position = emitter.transform.position + Vector3.down * 2;
+                var node = MakeNode(nodeObject);
+                var registry = new ScanRegistry();
+                registry.Rebuild(new[] { node });
+                var frame = new ScanFrame(true, emitter.transform.position + Vector3.up * 2, Vector3.down, node.StableId);
+                Physics.SyncTransforms();
+
+                Assert.That(Physics.Raycast(frame.Origin, frame.Direction, out var rawHit, 12), Is.True);
+                Assert.That(rawHit.collider.gameObject, Is.EqualTo(child));
+                Assert.That(ScanDetector.Raycast(frame, 12, ~0, QueryTriggerInteraction.Ignore, emitter.transform, out var hit), Is.True);
+                Assert.That(hit.collider.gameObject, Is.EqualTo(floor));
+                Assert.That(ScanDetector.Trace(frame, 12, ~0, registry, false, out var end, emitter.transform), Is.Null);
+                Assert.That(end.y, Is.Zero.Within(.001f));
+
+                floor.SetActive(false);
+                Physics.SyncTransforms();
+                Assert.That(ScanDetector.Trace(frame, 12, ~0, registry, true, out _, emitter.transform), Is.EqualTo(node));
+            }
+            finally
+            {
+                Object.DestroyImmediate(emitter);
+                Object.DestroyImmediate(floor);
+                Object.DestroyImmediate(nodeObject);
+            }
+        }
+
+        [Test]
+        public void BeamStartsBeforeARealContactCloseToTheCamera()
+        {
+            var root = new GameObject("Test beam");
+            try
+            {
+                var visual = root.AddComponent<ScanVisualController>();
+                visual.Beam = root.AddComponent<LineRenderer>();
+                visual.Beam.positionCount = 2;
+                visual.HitMarker = new GameObject("Test contact").transform;
+                visual.HitMarker.SetParent(root.transform, false);
+                var frame = new ScanFrame(true, Vector3.up, Vector3.down);
+                var end = frame.Origin + frame.Direction * .2f;
+                visual.Render(frame, end, false);
+
+                Assert.That(Vector3.Dot(visual.Beam.GetPosition(0) - frame.Origin, frame.Direction), Is.InRange(.001f, .199f));
+                Assert.That(visual.Beam.GetPosition(1), Is.EqualTo(end));
+                Assert.That(visual.HitMarker.gameObject.activeSelf, Is.False);
+            }
+            finally { Object.DestroyImmediate(root); }
+        }
+
         [Test] public void ScannerFlagsAndTargetsAreStepwiseButPoseIsInterpolated()
         {
             var a = new EchoFrame(0, Vector3.zero, 350, 0) { Scan = new ScanFrame(true, Vector3.up, Vector3.forward, "A") };

@@ -61,9 +61,11 @@ namespace EchoGame.Editor
             for (int x = -2; x <= 1; x++)
                 Module(root, "Floor01", "ECHO_Floor_Plain_250", new Vector3(x * 2.5f, 0, -1.25f));
             Module(root, "Door01", "ECHO_Door_05_Diagonal_300x340", new Vector3(1.25f, 0, 15));
-            Box(root, "Left door surround", new Vector3(-.85f, 1.9f, 15.05f), new Vector3(1.15f, 3.8f, .3f), "Wall01/Materials/Graphite.mat");
-            Box(root, "Right door surround", new Vector3(3.35f, 1.9f, 15.05f), new Vector3(1.15f, 3.8f, .3f), "Wall01/Materials/Graphite.mat");
-            Box(root, "Door lintel", new Vector3(1.25f, 3.65f, 15.05f), new Vector3(3.1f, .3f, .3f), "Wall01/Materials/Graphite.mat");
+            // Cover the outer 5 mm of each guide to hide its narrow side face during camera sway.
+            // The surrounds sit 2 cm ahead of the guides, clear of the lintel's front face.
+            Box(root, "Left door surround", new Vector3(-.905f, 1.9f, 14.865f), new Vector3(1.04f, 3.8f, .67f), "Wall01/Materials/Graphite.mat");
+            Box(root, "Right door surround", new Vector3(3.405f, 1.9f, 14.865f), new Vector3(1.04f, 3.8f, .67f), "Wall01/Materials/Graphite.mat");
+            Box(root, "Door lintel", new Vector3(1.25f, 3.65f, 15.05f), new Vector3(3.3f, .3f, .3f), "Wall01/Materials/Graphite.mat");
             Box(root, "Foreground graphite jamb", new Vector3(-1.22f, 1.9f, -.03f), new Vector3(.14f, 3.8f, .28f), "Wall01/Materials/Graphite.mat");
             // A soft fill brings out the surface under the title without flattening the corridor.
             var fill = new GameObject("Foreground soft fill").AddComponent<Light>(); fill.transform.SetParent(root);
@@ -77,7 +79,9 @@ namespace EchoGame.Editor
             camera.transform.LookAt(new Vector3(1.05f, 1.8f, 12));
             camera.GetUniversalAdditionalCameraData().renderPostProcessing = true;
             var ui = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_ECHO/UI/Prefabs/EchoUI.prefab"));
-            ui.GetComponent<UIManager>().IsMainMenu = true;
+            var menu = ui.GetComponent<UIManager>();
+            menu.IsMainMenu = true;
+            menu.MenuCamera = camera.transform;
             EchoUIBuilder.EnsureEventSystem();
             EditorSceneManager.SaveScene(scene, EchoUIBuilder.MenuPath);
         }

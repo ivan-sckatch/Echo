@@ -154,7 +154,9 @@ namespace EchoGame
                     {
                         Mark = mark,
                         Node = mark.GetComponent<PhaseNode>(),
-                        Passage = passages.Find(passage => passage.Mark.gameObject == mark.gameObject)
+                        Passage = passages.Find(passage => mark.Passage
+                            ? passage.Mark == mark.Passage
+                            : passage.Mark.gameObject == mark.gameObject)
                     };
                     if (!target.Node) target.Outline = AddOutline(mark);
                     targets.Add(target);
@@ -184,7 +186,13 @@ namespace EchoGame
         {
             var delta = second.Bounds.center - first.Bounds.center;
             Vector3 center = mark.transform.position;
-            var passage = new PassageWave { Mark = mark, First = first, Second = second, AlongX = ClosestWall(first.Bounds, center) < 3 };
+            bool alongX = mark.Axis switch
+            {
+                ScanPassage.Direction.X => true,
+                ScanPassage.Direction.Z => false,
+                _ => ClosestWall(first.Bounds, center) < 3
+            };
+            var passage = new PassageWave { Mark = mark, First = first, Second = second, AlongX = alongX };
             Vector3 entry = passage.Gate(first, second, center), exit = passage.Gate(second, first, center);
             float depth = passage.AlongX ? Mathf.Abs(exit.x - entry.x) : Mathf.Abs(exit.z - entry.z);
             if (depth > .001f)

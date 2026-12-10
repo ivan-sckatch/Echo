@@ -5,7 +5,7 @@ namespace EchoGame
     [DisallowMultipleComponent]
     public sealed class ScanCable : MonoBehaviour
     {
-        [Tooltip("The plate, door or phase node that drives the cable.")]
+        [Tooltip("The plate, button, door or phase node that drives the cable.")]
         public MonoBehaviour SignalSource;
         [Tooltip("Optional mesh segments, ordered from the source along the cable.")]
         public Renderer[] Segments;
@@ -15,6 +15,7 @@ namespace EchoGame
         public bool IsSignaling => SignalSource switch
         {
             PressurePlate plate => plate.IsActive,
+            PulseButton button => button.Door && button.Level && button.Door.IsOpenAt(button.Level.Cycles.Elapsed),
             DoorController door => door.Command,
             PhaseNode node => node.IsSignaling,
             _ => false

@@ -6,6 +6,8 @@ using NUnit.Framework;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using UnityEngine.UI;
@@ -15,6 +17,61 @@ namespace EchoGame.Tests
     public class MenuDesignTests
     {
         public const string Reports = "C:/Users/user/Desktop/4-ый курс/Диплом/.work-gdd/validation/2026-11-28-Level06/MenuRegression";
+        [UnityTest]
+        public IEnumerator MainMenuCameraSwaysNearScreenEdgesAndReturnsToRest()
+        {
+            string original = JsonUtility.ToJson(UISettingsManager.Current);
+            var mouse = InputSystem.AddDevice<Mouse>();
+            try
+            {
+                var settings = JsonUtility.FromJson<UISettingsData>(original);
+                settings.Animations = false;
+                UISettingsManager.Save(settings, false);
+                yield return SceneManager.LoadSceneAsync("MainMenu");
+                yield return null;
+
+                var ui = Object.FindAnyObjectByType<UIManager>();
+                var camera = Camera.main.transform;
+                Assert.That(ui.MenuCamera, Is.EqualTo(camera));
+                Assert.That(ui.GetComponent<Canvas>().renderMode, Is.EqualTo(RenderMode.ScreenSpaceOverlay));
+                Vector3 restPosition = camera.localPosition;
+                Quaternion restRotation = camera.localRotation;
+                Vector2 edge = new Vector2(Screen.width - 1, Screen.height - 1);
+                Vector2 center = new Vector2(Screen.width, Screen.height) * .5f;
+
+                settings.Animations = true;
+                UISettingsManager.Save(settings, false);
+                mouse.MakeCurrent();
+                InputState.Change(mouse.position, edge);
+                yield return new WaitForSecondsRealtime(.35f);
+                Assert.That(Vector3.Distance(camera.localPosition, restPosition), Is.InRange(.04f, .075f));
+                Assert.That(Quaternion.Angle(camera.localRotation, restRotation), Is.InRange(1f, 2f));
+
+                InputState.Change(mouse.position, center);
+                yield return new WaitForSecondsRealtime(.65f);
+                Assert.That(Vector3.Distance(camera.localPosition, restPosition), Is.LessThan(.002f));
+                Assert.That(Quaternion.Angle(camera.localRotation, restRotation), Is.LessThan(.1f));
+
+                InputState.Change(mouse.position, edge);
+                yield return new WaitForSecondsRealtime(.35f);
+                Assert.That(Quaternion.Angle(camera.localRotation, restRotation), Is.GreaterThan(1f));
+                ui.Main.LevelSelect.onClick.Invoke();
+                yield return new WaitForSecondsRealtime(.65f);
+                Assert.That(Quaternion.Angle(camera.localRotation, restRotation), Is.LessThan(.1f));
+                ui.Escape();
+                settings.Animations = false;
+                UISettingsManager.Save(settings, false);
+                yield return new WaitForSecondsRealtime(.1f);
+                Assert.That(camera.localPosition, Is.EqualTo(restPosition));
+                Assert.That(Quaternion.Angle(camera.localRotation, restRotation), Is.LessThan(.1f));
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(mouse);
+                UISettingsManager.Save(JsonUtility.FromJson<UISettingsData>(original), false);
+            }
+        }
+
         [UnityTest]
         public IEnumerator LevelSelectionOpensAllCampaignScenesAndReturns()
         {

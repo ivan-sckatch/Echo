@@ -132,7 +132,7 @@ namespace EchoGame.Editor
             anomaly.SetColor("_BaseColor",new Color(.25f,.5f,.55f,.07f));anomaly.SetFloat("_Surface",1);anomaly.SetFloat("_Blend",0);anomaly.SetFloat("_SrcBlend",(float)BlendMode.SrcAlpha);anomaly.SetFloat("_DstBlend",(float)BlendMode.OneMinusSrcAlpha);anomaly.SetFloat("_ZWrite",0);anomaly.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");anomaly.SetOverrideTag("RenderType","Transparent");anomaly.renderQueue=3000;EditorUtility.SetDirty(anomaly);
             Build(true);Build(false);AssetDatabase.SaveAssets();
         }
-        static void Mount(PhaseNode node,bool iris)
+        internal static void Mount(PhaseNode node,bool iris,Quaternion? rotation=null)
         {
             if(node.Presentation)throw new InvalidOperationException("Phase presentation already installed.");
             var old=node.Visual;old.enabled=false;
@@ -141,7 +141,8 @@ namespace EchoGame.Editor
             var instance=(GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(path));
             instance.name="Phase art "+node.StableId;instance.transform.SetParent(node.transform.parent,false);
             instance.transform.position=node.transform.position;
-            instance.transform.rotation=Quaternion.Euler(0,iris?0:node.transform.position.x<0?-90:90,0);
+            instance.transform.rotation=rotation??Quaternion.Euler(0,iris?0:node.transform.position.x<0?-90:90,0);
+            PrefabUtility.RecordPrefabInstancePropertyModifications(instance.transform);
             var prefabNode=instance.GetComponent<PhaseNode>();node.Presentation=instance.GetComponent<PhaseNodePresentation>();node.Visual=prefabNode.Visual;
             node.DiscoveredMaterial=prefabNode.DiscoveredMaterial;node.InactiveMaterial=prefabNode.InactiveMaterial;node.ActiveMaterial=prefabNode.ActiveMaterial;
             foreach(var collider in instance.GetComponents<Collider>())Object.DestroyImmediate(collider);

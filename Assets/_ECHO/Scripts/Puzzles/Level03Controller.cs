@@ -127,7 +127,7 @@ namespace EchoGame
             scanner.Inspect(Cycles);
             Vector3 end = scan.Origin + scan.Direction * scanner.Range;
             PulseButton target = null;
-            if (scan.Enabled && Physics.Raycast(scan.Origin, scan.Direction, out var hit, scanner.Range, ~0, QueryTriggerInteraction.Ignore))
+            if (ScanDetector.Raycast(scan, scanner.Range, ~0, QueryTriggerInteraction.Ignore, scanner.transform, out var hit))
             {
                 end = hit.point; target = hit.collider.GetComponentInParent<PulseButton>();
                 if (!IsResearch && target && target != lastAnalysis) Cycles.Notify($"АНАЛИЗ · {target.Door.DoorLabel}: " + (target.Door.LatchUntilReset ? "открытие до сброса" : $"окно {target.Door.Window:0} с") + ". Камера изолируется.");

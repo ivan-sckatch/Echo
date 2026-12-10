@@ -66,7 +66,7 @@ namespace EchoGame
             foreach (var node in Nodes) node.BeginStep();
             Physics.SyncTransforms();
             ScanFrame player = PlayerScanner.ReadInput();
-            PlayerTarget = ScanDetector.Trace(player, PlayerScanner.Range, DetectionMask, Registry, false, out var playerEnd);
+            PlayerTarget = ScanDetector.Trace(player, PlayerScanner.Range, DetectionMask, Registry, false, out var playerEnd, PlayerScanner.transform);
             PlayerScanner.SetTarget(PlayerTarget ? PlayerTarget.StableId : null);
             if (PlayerTarget) PlayerTarget.Submit(0);
             PruneEchoVisuals();
@@ -75,7 +75,7 @@ namespace EchoGame
                 if (!echoes.TryGetValue(echo.Id, out var visual))
                 { visual = ScanVisualController.Create(echo.transform, "Echo scan beam", EchoBeamMaterial, BeamWidth); echoes.Add(echo.Id, visual); }
                 var frame = echo.IsActive ? echo.CurrentFrame.Scan : default;
-                var target = ScanDetector.Trace(frame, PlayerScanner.Range, DetectionMask, Registry, true, out var end);
+                var target = ScanDetector.Trace(frame, PlayerScanner.Range, DetectionMask, Registry, true, out var end, echo.transform);
                 if (target && (!Cycles.PhysicsPuzzle || Cycles.PhysicsPuzzle.CanEchoSignal(echo, target))) target.Submit(echo.Id);
                 visual.Render(frame, end, target);
             }
@@ -95,7 +95,7 @@ namespace EchoGame
             EnsureInitialized();
             var frame = PlayerScanner.ReadInput();
             PlayerScanner.Inspect(Cycles);
-            PlayerTarget = ScanDetector.Trace(frame, PlayerScanner.Range, DetectionMask, Registry, false, out var end);
+            PlayerTarget = ScanDetector.Trace(frame, PlayerScanner.Range, DetectionMask, Registry, false, out var end, PlayerScanner.transform);
             PlayerScanner.SetTarget(PlayerTarget ? PlayerTarget.StableId : null);
             PlayerVisual.Render(frame, end, PlayerTarget);
         }

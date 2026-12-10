@@ -33,6 +33,11 @@ namespace EchoGame.Editor
                     InstallFragmentTutorial(existingPuzzle);
                     EditorSceneManager.SaveScene(existing);
                 }
+                else if (!existingPuzzle.Cycles.Player.GetComponent<DiscoveryPulse>())
+                {
+                    ScanSceneAuthoring.Level03(existingPuzzle);
+                    EditorSceneManager.SaveScene(existing);
+                }
                 return;
             }
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
@@ -182,6 +187,7 @@ namespace EchoGame.Editor
                 foreach (Transform tile in modular.Find("Floor"))
                     if (tile.position.x > -1 && tile.position.z > near && tile.position.z < far)
                         tile.gameObject.SetActive(false);
+                FitModularFloorBacking(env);
                 var infill = Cube("Plate chamber floor infill", tutorial,
                     new Vector3(-.94f, -.06f, (near + far) * .5f), new Vector3(1.88f, .12f, far - near), floor);
                 Object.DestroyImmediate(infill.GetComponent<Collider>());
@@ -245,7 +251,21 @@ namespace EchoGame.Editor
                 landingSignal,
                 Sign("Exit button signal", tutorial, new Vector3(-.35f, 3.05f, 22.5f), "МОСТ · ЖДЁТ ФРАГМЕНТ", new Vector2(3.6f, 1.05f), 2.2f, UITheme.Cyan, backing, 90)
             };
+            ScanSceneAuthoring.Level03(puzzle);
             EditorUtility.SetDirty(puzzle);
+        }
+
+        [MenuItem("Tools/ECHO/Art/Install Level 03 discovery pulse")]
+        public static void InstallOpenDiscoveryPulse()
+        {
+            var scene = EditorSceneManager.GetActiveScene();
+            if (EditorApplication.isPlaying || scene.path != Path)
+                throw new System.InvalidOperationException("Open Level_03 in Edit Mode first.");
+            var puzzle = Object.FindAnyObjectByType<Level03Controller>();
+            if (!puzzle || !puzzle.BridgePlate)
+                throw new System.InvalidOperationException("Level_03 is missing its fragment puzzle.");
+            ScanSceneAuthoring.Level03(puzzle);
+            EditorSceneManager.MarkSceneDirty(scene);
         }
 
         static void FloorStrip(GameObject parent, float minX, float maxX, float minZ, float maxZ, Material material, bool visible)
@@ -253,6 +273,27 @@ namespace EchoGame.Editor
             Cube("Tutorial floor", parent, new Vector3((minX + maxX) * .5f, -.25f, (minZ + maxZ) * .5f),
                 new Vector3(maxX - minX, .5f, maxZ - minZ), material).GetComponent<Renderer>().enabled = visible;
         }
+
+        internal static void FitModularFloorBacking(Transform environment)
+        {
+            const string backingName = "Floor seam backing";
+            var material = AssetDatabase.LoadAssetAtPath<Material>(
+                "Assets/_ECHO/Art/Modular/Floor01/Materials/Recess.mat");
+            foreach (Transform strip in environment)
+            {
+                if (strip.name != "Tutorial floor") continue;
+                strip.GetComponent<Renderer>().enabled = false;
+                if (strip.Find(backingName)) continue;
+
+                // Follow the three physical floor strips so the bridge opening stays uncovered.
+                // The backing surface sits 2 cm below floor level, beneath the tile bevel.
+                var backing = Cube(backingName, strip.gameObject, strip.position,
+                    new Vector3(1, .96f, 1), material);
+                backing.transform.localPosition = Vector3.down * .02f;
+                Object.DestroyImmediate(backing.GetComponent<Collider>());
+            }
+        }
+
         static void WallZ(GameObject root, float x, float a, float b, Material mat) { Cube("Route wall", root, new Vector3(x, 2.25f, (a+b)/2), new Vector3(.25f, 4.5f, b-a), mat); }
         static void FragmentHint(GameObject parent, Material backing)
         {
