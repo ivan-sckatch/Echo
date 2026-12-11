@@ -102,18 +102,44 @@ namespace EchoGame.Tests
             Assert.That(c.Player.View.Find("Discovery darkening").GetComponent<Renderer>().enabled, Is.True);
             yield return new WaitForSeconds(.65f);
             Assert.That(Grid("Bridge approach").enabled, Is.True);
-            Assert.That(landing.enabled || cross.enabled || exitRoom.enabled, Is.False);
-            Assert.That(c.Elapsed, Is.Zero);
-            Assert.That(p.BridgeDeck.enabled || p.BridgePlate.IsActive, Is.False);
+            yield return new WaitForSeconds(1.15f);
+            Assert.That(landing.enabled && cross.enabled && Grid("Button gallery").enabled, Is.True);
+            Assert.That(exitRoom.enabled, Is.False);
+            Assert.That(p.BridgeDeck.enabled, Is.True);
+            Assert.That(p.BridgeGate.State, Is.EqualTo(DoorState.Open));
+            Assert.That(p.Chambers[0].Entrance.State, Is.EqualTo(DoorState.Open));
+            Assert.That(p.Doors[0].Door.State, Is.EqualTo(DoorState.Closed));
 
-            p.StartCycle();
+            Time.timeScale = 8;
+            yield return Walk(2, 9.5f);
+            yield return Walk(2, 16.5f);
+            yield return Walk(-10.5f, 16.5f);
+            yield return Walk(-10.5f, 22);
+            yield return Walk(-2, 22);
+            Assert.That(c.Player.Feet.x, Is.EqualTo(-2).Within(.12f));
+            Assert.That(c.Elapsed, Is.Zero);
+            Assert.That(p.BridgeLatched || p.BridgePlate.IsActive || c.IsRecording, Is.False);
+
+            Time.timeScale = 1;
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.R));
+            yield return null;
+            yield return null;
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+            Assert.That(c.Game.State, Is.EqualTo(GameState.Playing));
+            Assert.That(c.IsRecording, Is.True);
+            Assert.That(c.RecordingStart, Is.Zero);
+            Assert.That(Vector3.Distance(c.Player.Feet, c.Spawn.position), Is.LessThan(.05f));
+            Assert.That(p.BridgeDeck.enabled || p.BridgeLatched, Is.False);
+            Assert.That(p.BridgeGate.State, Is.EqualTo(DoorState.Closed));
+            Assert.That(p.Chambers[0].Entrance.State, Is.EqualTo(DoorState.Open));
+            Assert.That(p.Doors[0].Door.State, Is.EqualTo(DoorState.Closed));
+
             var feet = p.BridgePlate.transform.position;
             c.Echoes.Add(new EchoRecording(new List<EchoFrame>
             {
                 new EchoFrame(0, feet, 0, 0),
                 new EchoFrame(12, feet, 0, 0)
             }));
-            c.ToggleRecording();
             for (int step = 0; step < 100 && p.BridgeGate.State != DoorState.Open; step++) yield return Step;
             Assert.That(p.BridgeGate.State, Is.EqualTo(DoorState.Open));
             int cycle = c.CycleNumber;
@@ -188,14 +214,20 @@ namespace EchoGame.Tests
             yield return Walk(-2, 22);
             if (p.FragmentSignals.Length > 1 && p.FragmentSignals[1])
                 Assert.That(p.FragmentSignals[1].text, Does.Contain("ЗАВЕРШЁН"));
-            yield return Aim(p.Buttons[0].transform.position);
+            var button = p.Buttons[0];
+            Assert.That(button.Face.name, Is.EqualTo("A_Cassette_Face"));
+            Assert.That(button.Face.sharedMaterial, Is.SameAs(button.ReadyMaterial));
+            Assert.That(button.GetComponent<Scannable>().Outline.Length, Is.EqualTo(32));
+            yield return Aim(button.transform.position);
             c.ToggleRecording();
             yield return Wait(.18f);
             Press(0);
             Assert.That(p.Chambers[0].Isolated, Is.True);
+            Assert.That(button.Face.sharedMaterial, Is.SameAs(button.PressedMaterial));
             yield return Wait(.2f);
             c.SaveAndRestart();
             Time.timeScale = 8;
+            Assert.That(button.Face.sharedMaterial, Is.SameAs(button.ReadyMaterial));
 
             var echo = c.Echoes.Echoes[0];
             Assert.That(echo.Id, Is.EqualTo(1));
@@ -207,6 +239,7 @@ namespace EchoGame.Tests
             yield return Walk(2, 22.8f);
             yield return Until(echo.Recording.EndTime + .5f);
             Assert.That(p.Doors[0].Door.Command, Is.True);
+            Assert.That(button.Face.sharedMaterial, Is.SameAs(button.PressedMaterial));
             yield return Walk(2, 27);
             Assert.That(c.Game.State, Is.EqualTo(GameState.LevelCompleted));
             Assert.That(c.UsedEchoCount, Is.EqualTo(1));
@@ -257,7 +290,8 @@ namespace EchoGame.Tests
         public IEnumerator ResearchPlateWindowAndPausedCycleRetainTheRecording()
         {
             yield return ToBridgePlate();
-            Assert.That(p.BridgeDeck.enabled, Is.False);
+            Assert.That(p.BridgeDeck.enabled, Is.True);
+            Assert.That(p.BridgePlate.IsActive, Is.False);
             Assert.That(c.Elapsed, Is.Zero);
             Vector3 origin = c.Player.View.position;
             Assert.That(Physics.Raycast(origin, Vector3.right, out var hit, 3f, ~0, QueryTriggerInteraction.Ignore), Is.True);

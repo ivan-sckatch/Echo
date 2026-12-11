@@ -8,8 +8,9 @@ namespace EchoGame
         public string TargetId;
         public InteractionKind Kind;
         public Vector3 Direction;
-        public RecordedInteraction(float time, string id, InteractionKind kind = InteractionKind.Press, Vector3 direction = default)
-        { Time = time; TargetId = id; Kind = kind; Direction = direction; }
+        public bool IncludeAtEnd;
+        public RecordedInteraction(float time, string id, InteractionKind kind = InteractionKind.Press, Vector3 direction = default, bool includeAtEnd = false)
+        { Time = time; TargetId = id; Kind = kind; Direction = direction; IncludeAtEnd = includeAtEnd; }
     }
     public static class InteractionAccess
     {

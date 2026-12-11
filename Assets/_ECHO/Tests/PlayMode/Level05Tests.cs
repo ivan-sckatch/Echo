@@ -187,11 +187,30 @@ namespace EchoGame.Tests
             if (!Application.isBatchMode)
                 System.IO.File.WriteAllText("C:/Users/user/Desktop/4-ый курс/Диплом/.work-gdd/validation/2026-11-12-Level05-Upper/UpperTiming.txt",$"One Echo + player route: exit island arrival {arrived:0.00}s; A deadline approximately 21.2s; exit scan after power and Echo expiry at 23s.");
         }
-        [UnityTest] public IEnumerator OneEchoCannotRaiseFirstRouteAndFallKeepsRecordings()
+        [UnityTest] public IEnumerator PlayerAndEchoPowerLowerRampAfterBothBridgesExtend()
         {
-            yield return RecordPlate(p.PlateA);yield return Walk(-9,-12);yield return Until(6);
-            Assert.That(p.PlateA.IsActive && p.PlateB.IsActive,Is.True);
-            Assert.That(p.Lower[2].AtTarget,Is.False);Assert.That(p.LowerReady,Is.False);
+            yield return RecordPlate(p.PlateA);
+            yield return Until(4);
+            Assert.That(p.PlateA.IsActive, Is.True);
+            Assert.That(p.PlateB.IsActive, Is.False);
+            Assert.That(p.Lower[2].Command, Is.False);
+
+            yield return Walk(-9, -12);
+            Assert.That(p.PlateB.IsActive, Is.True);
+            Assert.That(p.Lower[1].AtTarget, Is.False);
+            Assert.That(p.Lower[2].Command, Is.False);
+
+            yield return Wait(3);
+            Assert.That(p.ActiveEchoCount, Is.EqualTo(1));
+            Assert.That(p.LowerReady, Is.True);
+
+            yield return Walk(-9, -10);
+            Assert.That(p.PlateA.IsActive, Is.True);
+            Assert.That(p.PlateB.IsActive, Is.False);
+            Assert.That(p.Lower[2].Command, Is.False);
+            yield return Wait(2);
+            Assert.That(p.Lower[2].Progress, Is.Zero);
+
             var fall=new GameObject("Test fall").transform;fall.position=new Vector3(0,-5,0);c.Player.Teleport(fall);Object.Destroy(fall.gameObject);
             yield return Wait(.1f);Assert.That(p.ActiveSection,Is.Zero);Assert.That(c.Echoes.Echoes.Count,Is.EqualTo(1));Assert.That(c.Player.Feet.y,Is.GreaterThan(-.1f));
         }
@@ -256,6 +275,44 @@ namespace EchoGame.Tests
             yield return Wait(.1f);Assert.That(p.Middle[1].IsMoving,Is.True);
             yield return Until(14);Assert.That(p.MiddleWall.IsActive,Is.False);yield return Wait(1.5f);Assert.That(p.Middle[1].Progress,Is.Zero);
             c.Restart(false);Assert.That(p.MiddleWall.Source,Is.EqualTo(-1));Assert.That(p.Middle[1].Progress,Is.Zero);
+        }
+        IEnumerator PrepareWallRecording()
+        {
+            Assert.That(p.Checkpoints.TryActivateNext(p.Checkpoints.Checkpoints[0].position), Is.True);
+            yield return Walk(12, 11);
+            c.ToggleRecording();
+            yield return Wait(.2f);
+            c.Player.transform.rotation = Quaternion.LookRotation(p.MiddleWall.transform.position - c.Player.View.position);
+            c.Player.View.localRotation = Quaternion.identity;
+        }
+        IEnumerator VerifyWallReplayAtRecordingEnd()
+        {
+            Assert.That(c.Echoes.Echoes.Count, Is.EqualTo(1));
+            var echo = c.Echoes.Echoes[0];
+            Assert.That(echo.Recording.Actions.Count, Is.EqualTo(1));
+            Assert.That(echo.Recording.Actions[0].Time, Is.EqualTo(echo.Recording.EndTime));
+            yield return Until(echo.Recording.EndTime + .1f);
+            Assert.That(echo.IsActive, Is.False);
+            Assert.That(p.MiddleWall.Source, Is.EqualTo(echo.Id));
+            Assert.That(p.MiddleWall.IsActive, Is.True);
+        }
+        [UnityTest] public IEnumerator LeverPressImmediatelyBeforeSaveReplaysUsingTheOriginalAim()
+        {
+            yield return PrepareWallRecording();
+            c.Game.Interaction.TryInteract();
+            Assert.That(p.MiddleWall.IsActive, Is.True);
+            c.Player.transform.Rotate(0, 180, 0);
+            c.ToggleRecording();
+            yield return VerifyWallReplayAtRecordingEnd();
+        }
+        [UnityTest] public IEnumerator SimultaneousLeverAndSaveInputsRecordTheLever()
+        {
+            yield return PrepareWallRecording();
+            Keys(Key.F, Key.R);
+            yield return null;
+            Keys();
+            yield return null;
+            yield return VerifyWallReplayAtRecordingEnd();
         }
         [UnityTest] public IEnumerator LeverSequenceOrderToggleExpiryAndReset()
         {

@@ -10,6 +10,7 @@ namespace EchoGame
         const float Cell = .35f, Lift = .025f;
         public Mesh Surface => mesh;
         public bool Focused { get; private set; }
+        public bool PulseOutlined => drawingPulse && visual && visual.enabled;
         SecurityCameraController camera;
         TimeCycleManager cycles;
         Mesh mesh;
@@ -17,6 +18,12 @@ namespace EchoGame
         Material fill, outline;
         float nextRefresh;
         CaptureTarget previousTarget;
+        DiscoveryPulse pulse;
+        Material[] normalMaterials, pulseMaterials;
+        bool drawingPulse;
+        int arrivalVersion = -1, surveyBorderStart;
+        float pulseRadius, pulseVisibility, firstArrival;
+        readonly List<Vector2> arrivals = new List<Vector2>();
         readonly List<Vector3> vertices = new List<Vector3>();
         readonly List<int> faces = new List<int>(), edges = new List<int>();
         Vector3[] floor;
@@ -29,7 +36,8 @@ namespace EchoGame
             root.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
             mesh = new Mesh { name = "Camera floor footprint" }; mesh.MarkDynamic();
             root.AddComponent<MeshFilter>().sharedMesh = mesh; visual = root.AddComponent<MeshRenderer>();
-            fill = Material(.17f); outline = Material(.9f); visual.sharedMaterials = new[] { fill, outline };
+            fill = Material(.17f); outline = Material(.9f);
+            normalMaterials = new[] { fill, outline }; visual.sharedMaterials = normalMaterials;
             visual.shadowCastingMode = ShadowCastingMode.Off; visual.receiveShadows = false;
         }
         Material Material(float alpha)
@@ -71,12 +79,62 @@ namespace EchoGame
         public void Rebuild()
         {
             vertices.Clear(); faces.Clear(); edges.Clear(); Focused = camera.Target;
-            Color color = Focused ? new Color(1,.22f,.12f) : cycles && cycles.IsResearch ? new Color(.2f,.85f,1) : new Color(1,.65f,.12f);
-            fill.SetColor("_BaseColor", new Color(color.r,color.g,color.b, Focused ? .45f : .17f));
-            outline.SetColor("_BaseColor", new Color(color.r,color.g,color.b,.9f));
             if (Focused) Focus(); else Survey();
             mesh.Clear(); mesh.SetVertices(vertices); mesh.subMeshCount = 2;
             mesh.SetTriangles(faces,0); mesh.SetTriangles(edges,1); mesh.RecalculateBounds();
+            arrivalVersion = -1;
+            UpdateVisibility();
+        }
+        internal void UsePulseOutline(DiscoveryPulse source, Material material)
+        {
+            pulse = source;
+            pulseMaterials = new[] { fill, material };
+            ClearPulseOutline();
+        }
+
+        internal void ClearPulseOutline()
+        {
+            pulseVisibility = 0;
+            UpdateVisibility();
+        }
+
+        internal void UpdatePulseOutline(float radius, float visibility)
+        {
+            pulseRadius = radius;
+            pulseVisibility = visibility;
+            UpdateVisibility();
+        }
+
+        void SetOutlineArrivals()
+        {
+            if (arrivalVersion == pulse.FloorRouteVersion) return;
+            arrivalVersion = pulse.FloorRouteVersion;
+            firstArrival = float.PositiveInfinity;
+            arrivals.Clear();
+            for (int i = 0; i < vertices.Count; i++) arrivals.Add(Vector2.zero);
+            for (int i = surveyBorderStart; i < vertices.Count; i++)
+            {
+                float distance = pulse.FloorArrivalDistance(vertices[i]);
+                arrivals[i] = new Vector2(distance, 0);
+                firstArrival = Mathf.Min(firstArrival, distance);
+            }
+            mesh.SetUVs(2, arrivals);
+        }
+
+        void UpdateVisibility()
+        {
+            bool scanned = pulse && !Focused;
+            if (drawingPulse != scanned)
+            {
+                drawingPulse = scanned;
+                visual.sharedMaterials = scanned ? pulseMaterials : normalMaterials;
+            }
+            Color color = Focused ? new Color(1,.22f,.12f)
+                : scanned || cycles && cycles.IsResearch ? new Color(.2f,.85f,1) : new Color(1,.65f,.12f);
+            fill.SetColor("_BaseColor", new Color(color.r, color.g, color.b, Focused ? .45f : scanned ? 0 : .17f));
+            outline.SetColor("_BaseColor", new Color(color.r, color.g, color.b, .9f));
+            if (scanned && pulseVisibility > 0) SetOutlineArrivals();
+            visual.enabled = isActiveAndEnabled && (!scanned || pulseVisibility > 0 && pulseRadius > firstArrival - .04f);
         }
         void Survey()
         {
@@ -95,6 +153,7 @@ namespace EchoGame
                 cells[z*n+x]=valid;
                 if(valid) Quad(floor[i],floor[i+1],floor[i+stride+1],floor[i+stride],faces);
             }
+            surveyBorderStart = vertices.Count;
             for(int z=0;z<n;z++) for(int x=0;x<n;x++) if(cells[z*n+x])
             {
                 int i=z*stride+x;
@@ -121,7 +180,7 @@ namespace EchoGame
                 prior=valid;oldLeft=left;oldRight=right;
             }
         }
-        void OnEnable() { if(visual) visual.enabled=true; nextRefresh=0; }
+        void OnEnable() { if(visual) UpdateVisibility(); nextRefresh=0; }
         void OnDisable() { if(visual) visual.enabled=false; }
         void OnDestroy() { if(mesh) Destroy(mesh); if(fill) Destroy(fill); if(outline) Destroy(outline); }
     }

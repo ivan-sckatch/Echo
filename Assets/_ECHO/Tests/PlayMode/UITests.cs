@@ -367,7 +367,8 @@ namespace EchoGame.Tests
                     cycles = Object.FindAnyObjectByType<TimeCycleManager>();
                     var label = ui.HUD.Timer.Cycle;
                     Assert.That(cycles.Game.State, Is.EqualTo(GameState.Research));
-                    Assert.That(label.text, Is.EqualTo("ПКМ — анализ\nR — начать прохождение\nTab — следы"));
+                    string analysis = cycles.SecurityPuzzle ? "Q — импульс  ·  ПКМ — анализ" : "ПКМ — анализ";
+                    Assert.That(label.text, Is.EqualTo(analysis + "\nR — начать прохождение\nTab — следы"));
                     Assert.That(ui.HUD.transform.Find("Level03 controls"), Is.Null);
                     Assert.That(ui.HUD.transform.Find("Level04 controls"), Is.Null);
                     if (cycles.GeometryPuzzle)
@@ -392,6 +393,7 @@ namespace EchoGame.Tests
                     cycles.ResearchLevel.StartCycle();
                     if (!cycles.IsRecording) cycles.ToggleRecording();
                     Assert.That(label.text, Does.Contain(action).And.Contain("ПКМ — сканер"));
+                    if (cycles.SecurityPuzzle) Assert.That(label.text, Does.Contain("Q — импульс"));
                     AssertLabelFits(label, expectedLines: 4);
                     AssertLabelFits(ui.HUD.Recording.Status);
                     Assert.That(ui.HUD.Recording.Status.text, Does.Contain("R — сохранить фрагмент"));

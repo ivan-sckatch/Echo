@@ -26,6 +26,13 @@ namespace EchoGame
             if (!GetComponent<CameraVisionFloor>()) gameObject.AddComponent<CameraVisionFloor>();
             if (Cone) Cone.enabled = false;
         }
+        internal CameraVisionFloor UsePulseOutline(DiscoveryPulse pulse, Material outline)
+        {
+            Initialize();
+            var floor = GetComponent<CameraVisionFloor>();
+            floor.UsePulseOutline(pulse, outline);
+            return floor;
+        }
         public bool CanSee(CaptureTarget target)
         {
             if (!target || !target.Exists) return false;

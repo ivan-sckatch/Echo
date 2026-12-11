@@ -10,12 +10,15 @@ namespace EchoGame
     {
         [Min(0)] public float DarkeningSeconds = 2;
         [Min(0)] public float HighlightSeconds = 4;
+        [Tooltip("Shared upper walls and ceiling above several floor regions.")]
+        public ScanRoom CeilingEnvelope;
 
         const float WaveSpeed = 16, FloorOffset = .04f, CeilingOffset = .095f, WaveTrail = 2.15f;
         const int WallMaskCapacity = 16;
 
         sealed class RoomWave
         {
+            public ScanRoom Mark;
             public Bounds Bounds;
             public MeshRenderer Renderer;
             public Mesh Mesh;
@@ -23,6 +26,7 @@ namespace EchoGame
             public readonly List<Vector4> Openings = new(), Detours = new();
             public Vector3 Start;
             public float Distance, End;
+            public int EntryWall;
             public bool Reached;
         }
 
@@ -36,6 +40,10 @@ namespace EchoGame
             public bool AlongX, Resolved, Crossed;
             public float End;
 
+            public int Wall(RoomWave from, RoomWave toward) => AlongX
+                ? (toward.Bounds.center.x > from.Bounds.center.x ? 2 : 1)
+                : (toward.Bounds.center.z > from.Bounds.center.z ? 4 : 3);
+
             public Vector3 Gate(RoomWave from, RoomWave toward, Vector3 waveStart)
             {
                 Vector3 center = Mark.transform.position;
@@ -43,9 +51,10 @@ namespace EchoGame
                 Bounds bounds = from.Bounds;
                 if (AlongX)
                     return new Vector3(toward.Bounds.center.x > bounds.center.x ? bounds.max.x : bounds.min.x,
-                        bounds.min.y, Mathf.Clamp(waveStart.z, center.z - half, center.z + half));
-                return new Vector3(Mathf.Clamp(waveStart.x, center.x - half, center.x + half), bounds.min.y,
-                    toward.Bounds.center.z > bounds.center.z ? bounds.max.z : bounds.min.z);
+                        Mark.UseRimHeight ? center.y : bounds.min.y, Mathf.Clamp(waveStart.z, center.z - half, center.z + half));
+                float z = toward.Bounds.center.z > bounds.center.z ? bounds.max.z : bounds.min.z;
+                return new Vector3(Mathf.Clamp(waveStart.x, center.x - half, center.x + half),
+                    Mark.UseRimHeight ? center.y : TreadHeight(from, z), z);
             }
         }
 
@@ -86,12 +95,15 @@ namespace EchoGame
         readonly List<PassageWave> passages = new();
         readonly List<Target> targets = new();
         readonly List<Cable> cables = new();
-        Material waveMaterial, outlineMaterial, cableMaterial, darkMaterial;
+        readonly List<CameraVisionFloor> cameraZones = new();
+        RoomWave envelopeWave;
+        Material waveMaterial, fallMaterial, outlineMaterial, cableMaterial, darkMaterial, cameraOutlineMaterial;
         GameObject effects;
         Mesh screenMesh;
         MeshRenderer dark;
         float started;
         bool running;
+        internal int FloorRouteVersion { get; private set; }
 
         // Scene-local discovery also works when a level is loaded additively.
         internal static List<T> SceneMarkers<T>(Scene scene) where T : MonoBehaviour
@@ -113,6 +125,11 @@ namespace EchoGame
             SceneManager.MoveGameObjectToScene(effects, gameObject.scene);
             darkMaterial = MakeMaterial(0, 2980, CompareFunction.Always);
             waveMaterial = MakeMaterial(1, 3020);
+            if (markers.Exists(marker => marker.FallDepth > 0))
+            {
+                fallMaterial = MakeMaterial(1, 3020);
+                fallMaterial.EnableKeyword("ECHO_FALL_SURFACE");
+            }
             outlineMaterial = MakeMaterial(0, 3030);
             cableMaterial = MakeMaterial(2, 3025);
 
@@ -122,10 +139,18 @@ namespace EchoGame
             {
                 var bounds = marker.Bounds;
                 if (bounds.size.x <= 0 || bounds.size.y <= FloorOffset + CeilingOffset || bounds.size.z <= 0) continue;
-                var mesh = BuildHexagons(bounds);
+                if (marker == CeilingEnvelope)
+                {
+                    var shell = BuildHexagons(bounds, marker, wallsAndCeilingOnly: true);
+                    envelopeWave = new RoomWave { Mark = marker, Bounds = bounds, Mesh = shell,
+                        Renderer = AddMesh("Discovery shared ceiling", shell, waveMaterial) };
+                    continue;
+                }
+                var mesh = BuildHexagons(bounds, marker);
                 int index = rooms.Count;
                 string label = index == 0 ? "Discovery hexagons" : index == 1 ? "Discovery adjacent room" : $"Discovery room {index + 1}";
-                var room = new RoomWave { Bounds = bounds, Mesh = mesh, Renderer = AddMesh(label, mesh, waveMaterial) };
+                var room = new RoomWave { Mark = marker, Bounds = bounds, Mesh = mesh,
+                    Renderer = AddMesh(label, mesh, marker.FallDepth > 0 ? fallMaterial : waveMaterial) };
                 byMarker.Add(marker, room);
                 rooms.Add(room);
             }
@@ -170,6 +195,12 @@ namespace EchoGame
             }
 
             foreach (var mark in SceneMarkers<ScanCable>(gameObject.scene)) ConfigureCable(mark);
+            if (rooms.Exists(room => room.Mark.ContinuousSurfaces))
+            {
+                cameraOutlineMaterial = MakeMaterial(3, 3050);
+                foreach (var camera in SceneMarkers<SecurityCameraController>(gameObject.scene))
+                    cameraZones.Add(camera.UsePulseOutline(this, cameraOutlineMaterial));
+            }
             Clear();
             return true;
 
@@ -184,7 +215,6 @@ namespace EchoGame
 
         void ConfigurePassage(ScanPassage mark, RoomWave first, RoomWave second)
         {
-            var delta = second.Bounds.center - first.Bounds.center;
             Vector3 center = mark.transform.position;
             bool alongX = mark.Axis switch
             {
@@ -195,7 +225,7 @@ namespace EchoGame
             var passage = new PassageWave { Mark = mark, First = first, Second = second, AlongX = alongX };
             Vector3 entry = passage.Gate(first, second, center), exit = passage.Gate(second, first, center);
             float depth = passage.AlongX ? Mathf.Abs(exit.x - entry.x) : Mathf.Abs(exit.z - entry.z);
-            if (depth > .001f)
+            if (depth > .001f && !mark.UseRimHeight)
             {
                 Vector3 size = passage.AlongX ? new Vector3(depth, 0, mark.Width) : new Vector3(mark.Width, 0, depth);
                 passage.Mesh = BuildHexagons(new Bounds((entry + exit) * .5f, size), floorOnly: true);
@@ -204,8 +234,9 @@ namespace EchoGame
             }
             passages.Add(passage);
 
-            float side = passage.AlongX ? (delta.x > 0 ? 2 : 1) : (delta.z > 0 ? 4 : 3);
+            float side = passage.Wall(first, second);
             float across = passage.AlongX ? center.z : center.x;
+            if (mark.UseRimHeight) return;
             first.Openings.Add(new Vector4(across, mark.Width * .5f, entry.y + mark.Height, side));
             float otherSide = side % 2 == 0 ? side - 1 : side + 1;
             second.Openings.Add(new Vector4(across, mark.Width * .5f, exit.y + mark.Height, otherSide));
@@ -294,7 +325,9 @@ namespace EchoGame
             }
 
             foreach (var room in rooms) room.Reached = false;
+            if (envelopeWave != null) envelopeWave.Reached = false;
             foreach (var passage in passages) passage.Resolved = passage.Crossed = false;
+            foreach (var zone in cameraZones) if (zone) zone.ClearPulseOutline();
             Vector3 feet = player.Feet;
             ConfigureRoom(FindRoom(feet), feet, 0);
             started = Time.time;
@@ -315,14 +348,16 @@ namespace EchoGame
             return nearest;
         }
 
-        void ConfigureRoom(RoomWave room, Vector3 start, float distance)
+        void ConfigureRoom(RoomWave room, Vector3 start, float distance, int entryWall = 0)
         {
+            FloorRouteVersion++;
             Vector3 low = room.Bounds.min, high = room.Bounds.max;
             start.x = Mathf.Clamp(start.x, low.x + .025f, high.x - .025f);
             start.z = Mathf.Clamp(start.z, low.z + .025f, high.z - .025f);
             room.Reached = true;
             room.Start = start;
             room.Distance = distance;
+            room.EntryWall = entryWall;
             float farthest = Mathf.Max(
                 TravelDistance(room, low), TravelDistance(room, high),
                 TravelDistance(room, new Vector3(low.x, 0, high.z)),
@@ -335,8 +370,40 @@ namespace EchoGame
             properties.SetVector("_RoomMin", low);
             properties.SetVector("_RoomMax", high);
             properties.SetVector("_SurfaceHeights", new Vector4(low.y + FloorOffset, high.y - CeilingOffset, 0, 0));
+            properties.SetFloat("_FallEntryWall", entryWall);
             properties.SetVector("_CeilingTiming", new Vector4(wallTop, ceilingFinish, farthest, 0));
+            if (room.Mark.ContinuousSurfaces)
+            {
+                properties.SetVector("_SurfaceSweep", new Vector4(1, room.Mark.FloorSteps,
+                    room.Mark.FloorRise, room.Mark.FallDepth));
+                var heights = room.Mark.WallHeights;
+                var ceilingEdges = Vector4.zero;
+                for (int side = 0; side < 4; side++)
+                    ceilingEdges[side] = heights[side] == 0 || heights[side] >= high.y - low.y - CeilingOffset ? 1 : 0;
+                properties.SetVector("_CeilingEdges", ceilingEdges);
+                room.End = farthest + 2 * (room.Bounds.size.y + room.Bounds.size.magnitude) + WaveTrail;
+            }
             room.Renderer.SetPropertyBlock(properties);
+        }
+
+        void TryStartEnvelope(float radius)
+        {
+            if (envelopeWave == null || envelopeWave.Reached) return;
+            Bounds bounds = envelopeWave.Bounds;
+            float firstArrival = float.PositiveInfinity;
+            Vector3 entry = default;
+            foreach (var room in rooms)
+            {
+                if (!room.Reached || room.Mark.CeilingWallSide == 0) continue;
+                bool west = room.Mark.CeilingWallSide < 0;
+                var join = new Vector3(west ? room.Bounds.min.x : room.Bounds.max.x,
+                    bounds.min.y, room.Start.z);
+                float arrival = TravelDistance(room, join);
+                if (arrival >= firstArrival) continue;
+                firstArrival = arrival;
+                entry = join;
+            }
+            if (firstArrival <= radius) ConfigureRoom(envelopeWave, entry, firstArrival);
         }
 
         static float ClosestWall(Bounds bounds, Vector3 point)
@@ -352,14 +419,45 @@ namespace EchoGame
             properties.SetVector(WaveStart, new Vector4(room.Start.x, room.Start.y, room.Start.z, room.Distance));
         }
 
-        static float TravelDistance(RoomWave room, Vector3 target) => room.Distance + FlatDistance(room.Start, target);
+        static float TreadHeight(RoomWave room, float z)
+        {
+            int steps = room.Mark.FloorSteps;
+            if (!room.Mark.ContinuousSurfaces || steps <= 1) return room.Bounds.min.y;
+            int step = Mathf.Clamp(Mathf.FloorToInt((z - room.Bounds.min.z) / room.Bounds.size.z * steps), 0, steps - 1);
+            return room.Bounds.min.y + (step + 1) * room.Mark.FloorRise;
+        }
+
+        static float TravelDistance(RoomWave room, Vector3 target)
+        {
+            Vector3 start = room.Start;
+            if (room.Mark.FallDepth > 0)
+            {
+                float floor = room.Bounds.min.y + FloorOffset;
+                float vertical = Mathf.Max(0, start.y - floor) + Mathf.Max(0, target.y - floor);
+                var horizontal = new Vector2(Mathf.Abs(start.x - target.x), Mathf.Abs(start.z - target.z));
+                if (room.EntryWall == 0) return room.Distance + horizontal.magnitude + vertical;
+                if (room.EntryWall <= 2)
+                    horizontal.x = (room.EntryWall == 1 ? target.x - room.Bounds.min.x : room.Bounds.max.x - target.x) + vertical;
+                else
+                    horizontal.y = (room.EntryWall == 3 ? target.z - room.Bounds.min.z : room.Bounds.max.z - target.z) + vertical;
+                return room.Distance + horizontal.magnitude;
+            }
+            if (room.Mark.ContinuousSurfaces && room.Mark.FloorSteps > 1)
+            {
+                float unfolded = Mathf.Abs(start.z - target.z) + Mathf.Abs(TreadHeight(room, start.z) - TreadHeight(room, target.z));
+                return room.Distance + new Vector2(start.x - target.x, unfolded).magnitude;
+            }
+            return room.Distance + FlatDistance(start, target);
+        }
 
         public void Clear()
         {
             running = false;
+            if (envelopeWave != null && envelopeWave.Renderer) envelopeWave.Renderer.enabled = false;
             foreach (var room in rooms) if (room.Renderer) room.Renderer.enabled = false;
             foreach (var passage in passages) if (passage.Renderer) passage.Renderer.enabled = false;
             if (dark) dark.enabled = false;
+            foreach (var zone in cameraZones) if (zone) zone.ClearPulseOutline();
             foreach (var target in targets)
             {
                 if (target.Node) target.Node.SetPulseVisibility(0);
@@ -400,7 +498,8 @@ namespace EchoGame
             next.Resolved = true;
             if (!next.Mark.isActiveAndEnabled || !next.Mark.IsOpen) return true;
             Vector3 exit = next.Gate(to, from, entry);
-            ConfigureRoom(to, exit, arrival + FlatDistance(entry, exit));
+            float span = to.Mark.ContinuousSurfaces ? Vector3.Distance(entry, exit) : FlatDistance(entry, exit);
+            ConfigureRoom(to, exit, arrival + span, next.Wall(to, from));
             next.Crossed = true;
             next.End = to.End;
             if (next.Renderer)
@@ -415,12 +514,19 @@ namespace EchoGame
         {
             float radius = age * WaveSpeed;
             while (TryCrossPassage(radius)) { }
+            TryStartEnvelope(radius);
 
             bool waveActive = false;
             foreach (var room in rooms)
             {
                 bool visibleWave = room.Reached && radius < room.End;
                 room.Renderer.enabled = visibleWave;
+                waveActive |= visibleWave;
+            }
+            if (envelopeWave != null)
+            {
+                bool visibleWave = envelopeWave.Reached && radius < envelopeWave.End;
+                envelopeWave.Renderer.enabled = visibleWave;
                 waveActive |= visibleWave;
             }
             foreach (var passage in passages)
@@ -434,10 +540,17 @@ namespace EchoGame
 
             waveMaterial.SetFloat(Radius, radius);
             waveMaterial.SetColor(Tint, Cyan);
+            if (fallMaterial) fallMaterial.SetFloat(Radius, radius);
             dark.enabled = age < DarkeningSeconds;
             darkMaterial.SetColor(Tint, new Color(.004f, .012f, .018f, .62f * Fade(age, DarkeningSeconds)));
 
             float visible = Fade(age, HighlightSeconds);
+            if (cameraOutlineMaterial)
+            {
+                cameraOutlineMaterial.SetFloat(Radius, radius);
+                cameraOutlineMaterial.SetColor(Tint, new Color(.2f, .85f, 1, .9f * visible));
+            }
+            foreach (var zone in cameraZones) if (zone) zone.UpdatePulseOutline(radius, visible);
             outlineMaterial.SetColor(Tint, WithAlpha(Cyan, .9f * visible));
             foreach (var target in targets)
             {
@@ -455,6 +568,12 @@ namespace EchoGame
 
         static bool Reached(RoomWave room, Vector3 position, float radius) =>
             room.Reached && radius >= TravelDistance(room, position);
+
+        internal float FloorArrivalDistance(Vector3 position)
+        {
+            var room = FindRoom(position);
+            return room.Reached ? TravelDistance(room, position) : 1e5f;
+        }
 
         void UpdateCable(Cable cable, float radius, float visible)
         {
@@ -476,7 +595,7 @@ namespace EchoGame
             }
         }
 
-        Mesh BuildHexagons(Bounds room, bool floorOnly = false)
+        Mesh BuildHexagons(Bounds room, ScanRoom marker = null, bool floorOnly = false, bool wallsAndCeilingOnly = false)
         {
             const float hexRadius = .31f, outerRadius = hexRadius - .012f, inset = .05f;
             float dx = hexRadius * 1.5f, dz = hexRadius * Mathf.Sqrt(3);
@@ -485,17 +604,37 @@ namespace EchoGame
             var hexCenters = new List<Vector4>();
             var indices = new List<int>();
             Vector3 low = room.min, high = room.max, size = room.size;
-            AddSurface(low + Vector3.up * FloorOffset, Vector3.right, Vector3.forward, size.x, size.z, 0);
+            if (!wallsAndCeilingOnly)
+            {
+                int steps = marker ? Mathf.Max(1, marker.FloorSteps) : 1;
+                float stepDepth = size.z / steps;
+                for (int step = 0; step < steps; step++)
+                {
+                    var corner = low + Vector3.forward * (step * stepDepth) +
+                        Vector3.up * (FloorOffset + (steps > 1 ? (step + 1) * marker.FloorRise : 0));
+                    AddSurface(corner, Vector3.right, Vector3.forward, size.x, stepDepth, 0);
+                    if (steps > 1 && marker.ContinuousSurfaces)
+                        AddSurface(corner - Vector3.up * marker.FloorRise - Vector3.forward * .026f,
+                            Vector3.right, Vector3.up, size.x, marker.FloorRise, 6);
+                }
+            }
             if (!floorOnly)
             {
                 float bottom = low.y + FloorOffset, wallHeight = size.y - FloorOffset - CeilingOffset;
-                AddSurface(new Vector3(low.x, bottom, low.z), Vector3.forward, Vector3.up, size.z, wallHeight, 1);
-                AddSurface(new Vector3(high.x, bottom, low.z), Vector3.forward, Vector3.up, size.z, wallHeight, 2);
-                AddSurface(new Vector3(low.x, bottom, low.z), Vector3.right, Vector3.up, size.x, wallHeight,
-                    3);
-                AddSurface(new Vector3(low.x, bottom, high.z), Vector3.right, Vector3.up, size.x, wallHeight,
-                    4);
-                AddSurface(new Vector3(low.x, high.y - CeilingOffset, low.z), Vector3.right, Vector3.forward, size.x, size.z, 5);
+                AddWall(new Vector3(low.x, bottom, low.z), Vector3.forward, size.z, 1);
+                AddWall(new Vector3(high.x, bottom, low.z), Vector3.forward, size.z, 2);
+                AddWall(new Vector3(low.x, bottom, low.z), Vector3.right, size.x, 3);
+                AddWall(new Vector3(low.x, bottom, high.z), Vector3.right, size.x, 4);
+                if (!marker || marker.DrawCeiling)
+                    AddSurface(new Vector3(low.x, high.y - CeilingOffset, low.z), Vector3.right, Vector3.forward, size.x, size.z, 5);
+
+                void AddWall(Vector3 corner, Vector3 across, float width, int side)
+                {
+                    float requested = marker ? marker.WallHeights[side - 1] : 0;
+                    if (requested < 0) return;
+                    float height = requested > 0 ? Mathf.Min(wallHeight, requested - FloorOffset) : wallHeight;
+                    if (height > 0) AddSurface(corner, across, Vector3.up, width, height, side);
+                }
             }
             var mesh = new Mesh { name = "Discovery room grid", indexFormat = IndexFormat.UInt32 };
             mesh.SetVertices(vertices);
@@ -506,6 +645,22 @@ namespace EchoGame
 
             void AddSurface(Vector3 corner, Vector3 across, Vector3 up, float width, float height, int surface)
             {
+                if (marker && marker.FallDepth > 0)
+                {
+                    int first = vertices.Count;
+                    vertices.Add(corner);
+                    vertices.Add(corner + across * width);
+                    vertices.Add(corner + across * width + up * height);
+                    vertices.Add(corner + up * height);
+                    for (int i = 0; i < 4; i++)
+                    {
+                        uv.Add(new Vector2(0, surface));
+                        hexCenters.Add(Vector4.zero);
+                    }
+                    indices.Add(first); indices.Add(first + 1); indices.Add(first + 2);
+                    indices.Add(first); indices.Add(first + 2); indices.Add(first + 3);
+                    return;
+                }
                 int columns = Mathf.FloorToInt(width / dx), rows = Mathf.FloorToInt(height / dz);
                 for (int x = 0; x <= columns; x++)
                 for (int y = 0; y <= rows; y++)
@@ -596,6 +751,7 @@ namespace EchoGame
             if (effects) Destroy(effects);
             foreach (var target in targets) if (target.Outline) Destroy(target.Outline.gameObject);
             foreach (var room in rooms) Destroy(room.Mesh);
+            if (envelopeWave != null) Destroy(envelopeWave.Mesh);
             foreach (var passage in passages) if (passage.Mesh) Destroy(passage.Mesh);
             foreach (var cable in cables)
                 foreach (var segment in cable.Segments)
@@ -608,8 +764,10 @@ namespace EchoGame
             Destroy(screenMesh);
             Destroy(darkMaterial);
             Destroy(waveMaterial);
+            Destroy(fallMaterial);
             Destroy(outlineMaterial);
             Destroy(cableMaterial);
+            Destroy(cameraOutlineMaterial);
         }
     }
 }

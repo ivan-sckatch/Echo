@@ -2,8 +2,9 @@ using TMPro;
 using UnityEngine;
 namespace EchoGame
 {
-    public sealed class DualPhasePuzzleController : MonoBehaviour
+    public sealed class DualPhasePuzzleController : MonoBehaviour, IResearchLevel
     {
+        public TimeCycleManager Cycles;
         public PhaseNode HiddenNode, NodeA, NodeB;
         public DoorController FirstDoor, FinalDoor;
         [Min(.01f)] public float RequiredOverlap = 3;
@@ -12,6 +13,14 @@ namespace EchoGame
         public float Overlap { get; private set; }
         public bool FirstDoorUnlocked { get; private set; }
         public bool FinalDoorUnlocked { get; private set; }
+        public bool IsResearch { get; internal set; }
+        public void EnterResearch() => Cycles.Restart(false, countCycle: false, enterResearch: true);
+        public void StartCycle() => Cycles.Restart(false);
+        public void ResearchTick(float dt)
+        {
+            Cycles.Player.Simulate(dt);
+            Cycles.Scanning.Analyze();
+        }
         string previousPanel;
         bool previousA, previousB;
         string previousOwnerA, previousOwnerB;
@@ -35,7 +44,14 @@ namespace EchoGame
         public void ResetMechanisms()
         {
             FirstDoorUnlocked = FinalDoorUnlocked = false; Overlap = 0;
-            FirstDoor.ResetMechanism(); FinalDoor.ResetMechanism(); previousA = previousB = false; previousOwnerA = previousOwnerB = null; RefreshPanel(); StateChanged?.Invoke();
+            FirstDoor.ResetMechanism();
+            FinalDoor.ResetMechanism();
+            if (IsResearch)
+            {
+                FirstDoor.SetCommand(true);
+                FirstDoor.Tick(FirstDoor.OpenSeconds, Cycles.Player.Feet);
+            }
+            previousA = previousB = false; previousOwnerA = previousOwnerB = null; RefreshPanel(); StateChanged?.Invoke();
         }
         void RefreshPanel()
         {

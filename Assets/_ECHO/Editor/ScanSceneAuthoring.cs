@@ -194,6 +194,9 @@ namespace EchoGame.Editor
             Vector3 platePosition = plate.transform.position, gatePosition = gate.transform.position;
             Vector3 buttonPosition = button.transform.position, exitPosition = exit.transform.position;
             const float floor = .06f, chamberEdge = -.28f;
+            var pedestal = button.transform.parent.Find("Button pedestal");
+            Vector3 buttonCable = pedestal.position - Vector3.right * .15f;
+            buttonCable.y = floor;
             Cable(cables, "Plate to bridge gate", plate,
                 new Vector3(platePosition.x + plate.HalfExtents.x, floor, platePosition.z),
                 new Vector3(chamberEdge, floor, platePosition.z),
@@ -201,14 +204,12 @@ namespace EchoGame.Editor
                 new Vector3(.46f, .25f, gatePosition.z - .4f),
                 new Vector3(.46f, .53f, gatePosition.z - .4f));
             Cable(cables, "Button to chamber lock", button,
-                new Vector3(buttonPosition.x - .2f, buttonPosition.y - .15f, buttonPosition.z),
-                new Vector3(buttonPosition.x - .2f, floor, buttonPosition.z),
+                buttonCable,
                 new Vector3(-8.48f, floor, buttonPosition.z),
                 new Vector3(-8.48f, floor, entrance.transform.position.z + 1.53f),
                 new Vector3(-8.48f, .4f, entrance.transform.position.z + 1.53f));
             Cable(cables, "Button to exit gate", button,
-                new Vector3(buttonPosition.x - .2f, buttonPosition.y - .15f, buttonPosition.z),
-                new Vector3(buttonPosition.x - .2f, floor, buttonPosition.z),
+                buttonCable,
                 new Vector3(chamberEdge, floor, buttonPosition.z),
                 new Vector3(chamberEdge, floor, exitPosition.z - .53f),
                 new Vector3(.54f, floor, exitPosition.z - .53f),
@@ -238,6 +239,126 @@ namespace EchoGame.Editor
                     new Vector3(x, top, z), new Vector3(-x, top, z)
                 };
                 return outline;
+            }
+        }
+
+        public static void Level04(Level04Controller puzzle)
+        {
+            var root = puzzle.transform.root;
+            var atrium = root.Find("Atrium");
+            var rooms = Group(atrium, "ScanRooms");
+            var openings = Group(rooms, "Open passages");
+            Bounds roof = atrium.Find("Atrium roof").GetComponent<BoxCollider>().bounds;
+            const float shellInset = .20f;
+            var envelope = Region("Shared atrium ceiling and walls", roof.min.x + shellInset, roof.max.x - shellInset,
+                roof.min.z + shellInset, roof.max.z - shellInset, 3, roof.min.y, Vector4.zero, true);
+            var corridor = Region("Lower corridor", -2.205f, 2.205f, .18f, 12, 0, 2.95f,
+                new Vector4(0, 0, 0, -1), true);
+            var stairs = Region("Staircase", -2.205f, 2.205f, 12, 18, 0, 7.65f,
+                new Vector4(3, 3, -1, -1));
+            stairs.FloorSteps = 15;
+            stairs.FloorRise = .2f;
+            var approach = Region("Jump approach", -2.22f, 2.22f, 18, 24, 3, 7.65f,
+                new Vector4(-1, 1.4f, -1, -1));
+            var balcony = Region("Bait balcony", -4.205f, -2.22f, 19.02f, 23.51f, 3, 7.65f,
+                new Vector4(1.4f, -1, -1, 1.3f));
+            var landing = Region("Jump landing", -2.205f, 2.205f, 26, 28.4f, 3, 7.65f,
+                new Vector4(1.4f, 1.4f, -1, -1));
+            float pitFloor = atrium.Find("Pit bottom").GetComponent<BoxCollider>().bounds.max.y;
+            var shaft = Region("Jump fall zone", -2.23f, 2.23f, 24.025f, 25.975f, pitFloor, 7.65f,
+                Vector4.one * (2.965f - pitFloor));
+            shaft.FallDepth = 3 - pitFloor;
+            const float serviceDeck = -2.55f;
+            var westBay = Region("West service bay", -7.30f, -2.58f, .18f, 17.82f, serviceDeck, 7.65f,
+                new Vector4(3 - serviceDeck, 3 - serviceDeck, 3 - serviceDeck, -1));
+            var eastBay = Region("East service bay", 2.58f, 7.30f, .18f, 17.82f, serviceDeck, 7.65f,
+                new Vector4(3 - serviceDeck, 3 - serviceDeck, 3 - serviceDeck, -1));
+            westBay.FallDepth = eastBay.FallDepth = 3 - serviceDeck;
+            westBay.CeilingWallSide = -1;
+            eastBay.CeilingWallSide = 1;
+            var firstNode = Region("Phase wall", -2.205f, 2.205f, 28.4f, 31.2f, 3, 7.65f,
+                new Vector4(1.4f, 3.6f, -1, -1));
+            var portal = Region("D1 approach", -2.205f, 2.205f, 31.2f, 31.8f, 3, 7.65f,
+                new Vector4(1.4f, 1.4f, -1, -1));
+            var fork = Region("Final fork", -2.255f, 2.255f, 32.2f, 44.3f, 3, 7.65f,
+                new Vector4(3.6f, 3.6f, -1, 3.4f));
+            var nodeRoom = Region("U2 room", -6.755f, -2.545f, 36.12f, 41.88f, 3, 7.65f,
+                new Vector4(3.6f, 3.6f, 3.6f, 3.6f));
+            var shelter = Region("Waiting niche", 2.545f, 5.155f, 37, 39.85f, 3, 7.65f,
+                new Vector4(3.6f, 3.6f, 3.6f, 3.6f));
+            var exitRoom = Region("Exit", -2.22f, 2.22f, 44.7f, 46.86f, 3, 7.65f,
+                new Vector4(-1, -1, -1, 3.6f));
+
+            Connect("Lower stair entry", corridor, stairs, 0, 12, 4.41f);
+            Connect("Upper stair entry", stairs, approach, 0, 18, 4.41f);
+            ServiceEdge("West stair rim", westBay, -2.25f);
+            ServiceEdge("East stair rim", eastBay, 2.25f);
+            Connect("Balcony opening", approach, balcony, -2.22f, 21.25f, 4.46f, ScanPassage.Direction.X);
+            Connect("Jump near rim", approach, shaft, 0, 24, 4.41f).UseRimHeight = true;
+            Connect("Jump far rim", shaft, landing, 0, 26, 4.41f).UseRimHeight = true;
+            Connect("Landing to U1", landing, firstNode, 0, 28.4f, 4.40f);
+            Connect("U1 to D1", firstNode, portal, 0, 31.2f, 4.40f);
+            Connect("U2 doorway", fork, nodeRoom, -2.4f, 38, 1.98f, ScanPassage.Direction.X);
+            Connect("Niche opening", fork, shelter, 2.4f, 38, 1.98f, ScanPassage.Direction.X);
+            Door(puzzle.FirstDoor, portal, fork);
+            Door(puzzle.ExitDoor, fork, exitRoom);
+
+            GetOrAdd<DiscoveryPulse>(puzzle.Cycles.Player.gameObject).CeilingEnvelope = envelope;
+            foreach (var node in new[] { puzzle.FirstNode, puzzle.ExitNode })
+                GetOrAdd<Scannable>(node.gameObject).PulseResponse = Scannable.Response.Detour;
+            foreach (var camera in puzzle.Cameras)
+                GetOrAdd<Scannable>(camera.Head.gameObject);
+
+            var cables = Group(root.Find("Mechanisms"), "Discovery signal cables");
+            Cable(cables, "U1 to D1", puzzle.FirstDoor,
+                new Vector3(2.16f, 4.23f, 29.8f), new Vector3(2.16f, 3.06f, 29.8f),
+                new Vector3(1.66f, 3.06f, 31.55f));
+            Cable(cables, "U2 to exit", puzzle.ExitDoor,
+                new Vector3(-5, 4.23f, 41.83f), new Vector3(-5, 3.06f, 41.83f),
+                new Vector3(-2.60f, 3.06f, 38.55f), new Vector3(-2.16f, 3.06f, 38.55f),
+                new Vector3(-1.68f, 3.06f, 44.05f));
+
+            ScanRoom Region(string name, float left, float right, float near, float far, float floor, float top,
+                Vector4 wallHeights, bool ceiling = false)
+            {
+                var room = Room(rooms, name, new Vector3((left + right) / 2, (floor + top) / 2, (near + far) / 2),
+                    new Vector3(right - left, top - floor, far - near));
+                room.WallHeights = wallHeights;
+                room.DrawCeiling = ceiling;
+                room.ContinuousSurfaces = true;
+                return room;
+            }
+
+            ScanPassage Connect(string name, ScanRoom from, ScanRoom to, float x, float z, float width,
+                ScanPassage.Direction axis = ScanPassage.Direction.Z)
+            {
+                var marker = Group(openings, name);
+                marker.position = new Vector3(x, Mathf.Max(from.Bounds.min.y, to.Bounds.min.y), z);
+                var passage = Passage(marker.gameObject, from, to);
+                passage.Axis = axis;
+                passage.Width = width;
+                return passage;
+            }
+
+            void ServiceEdge(string name, ScanRoom bay, float x)
+            {
+                var passage = Connect(name, stairs, bay, x, 17.5f, .6f, ScanPassage.Direction.X);
+                passage.UseRimHeight = true;
+                passage.transform.position = new Vector3(x, 3, 17.5f);
+            }
+
+            void Door(DoorController door, ScanRoom from, ScanRoom to)
+            {
+                var passage = Passage(door.gameObject, from, to);
+                passage.Axis = ScanPassage.Direction.Z;
+                passage.Width = 2.96f;
+                var mark = GetOrAdd<Scannable>(door.gameObject);
+                mark.Passage = passage;
+                mark.Outline = new[]
+                {
+                    new Vector3(-1.48f, .045f, -.47f), new Vector3(-1.48f, 3.40f, -.47f),
+                    new Vector3(1.48f, 3.40f, -.47f), new Vector3(1.48f, .045f, -.47f)
+                };
             }
         }
 

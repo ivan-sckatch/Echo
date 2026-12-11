@@ -51,7 +51,8 @@ namespace EchoGame.Tests
             Assert.That(cycles.Elapsed, Is.EqualTo(elapsed));
             Assert.That(camera.transform.position, Is.EqualTo(position));
             Assert.That(camera.transform.rotation, Is.EqualTo(rotation));
-            ui.Complete.NextLevel.onClick.Invoke(); yield return null; yield return null;
+            ui.Complete.NextLevel.onClick.Invoke();
+            yield return new WaitUntil(() => SceneManager.GetActiveScene().name == "Level_02");
             Assert.That(SceneManager.GetActiveScene().name, Is.EqualTo("Level_02"));
 
             yield return SceneManager.LoadSceneAsync("Level_01"); yield return null;

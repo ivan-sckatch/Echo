@@ -21,7 +21,7 @@ namespace EchoGame
             while (actionIndex < Recording.Actions.Count && Recording.Actions[actionIndex].Time <= time)
             {
                 var action = Recording.Actions[actionIndex++];
-                if (action.Time >= Recording.StartTime && action.Time < Recording.EndTime) replay(this, action);
+                replay(this, action);
             }
         }
         public void Initialize(EchoRecording recording) { Recording = recording; Evaluate(0); }

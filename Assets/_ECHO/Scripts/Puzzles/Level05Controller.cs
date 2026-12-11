@@ -46,21 +46,16 @@ namespace EchoGame
         void OnEnable() { if (FinalNode) FinalNode.Activated += OnNode; }
         void OnDisable() { if (FinalNode) FinalNode.Activated -= OnNode; }
         void OnNode(PhaseNode node, int source) { if (ActiveSection == 2) CanExit = true; }
-        public bool LowerReady => TwoPlateEchoes() && Settled(Lower);
+        bool LowerPowered => PlateA.IsActive && PlateB.IsActive;
+        public bool LowerReady => LowerPowered && Settled(Lower);
         public bool UpperPowered => UpperA.IsActive && UpperB.IsActive;
         public bool UpperReady => UpperPowered && Settled(Upper);
         static bool Settled(GeometryMechanism[] set) { foreach (var m in set) if (!m.AtTarget || m.IsMoving) return false; return true; }
-        bool TwoPlateEchoes()
-        {
-            foreach (var a in Cycles.Echoes.Echoes) if (a.IsActive && PlateA.Contains(a.Feet))
-                foreach (var b in Cycles.Echoes.Echoes) if (b != a && b.IsActive && PlateB.Contains(b.Feet)) return true;
-            return false;
-        }
         public void Replay(EchoPlayback echo, RecordedInteraction action)
         {
-            if (!echo.IsActive) return;
             var frame = echo.Recording.Sample(action.Time);
-            var direction = Quaternion.Euler(0, frame.Yaw, 0) * Quaternion.Euler(frame.Pitch, 0, 0) * Vector3.forward;
+            var direction = action.Direction != Vector3.zero ? action.Direction
+                : Quaternion.Euler(0, frame.Yaw, 0) * Quaternion.Euler(frame.Pitch, 0, 0) * Vector3.forward;
             var target = InteractionAccess.Trace(frame.Position + Vector3.up * 1.65f, direction, Cycles.Game.Interaction.Range, Cycles.Game.Interaction.Mask);
             if (target is GeometryTerminal terminal && terminal.StableId == action.TargetId && !terminal.PlayerOnly) terminal.Pulse(echo.Id);
         }
@@ -78,7 +73,7 @@ namespace EchoGame
             {
                 PlateA.Evaluate(Cycles.Player, Cycles.Echoes); PlateB.Evaluate(Cycles.Player, Cycles.Echoes);
                 Lower[0].SetCommand(PlateA.IsActive); Lower[1].SetCommand(PlateB.IsActive);
-                Lower[2].SetCommand(TwoPlateEchoes() && Lower[0].AtTarget && Lower[1].AtTarget);
+                Lower[2].SetCommand(LowerPowered && Lower[0].AtTarget && Lower[1].AtTarget);
                 foreach (var e in Cycles.Echoes.Echoes) if (e.IsActive && (PlateA.Contains(e.Feet) || PlateB.Contains(e.Feet))) Cycles.MarkEchoUsed(e.Id);
             }
             else if (ActiveSection == 1)

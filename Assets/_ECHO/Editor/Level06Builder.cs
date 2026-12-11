@@ -128,6 +128,8 @@ namespace EchoGame.Editor
             Cube("Lift east bank barrier",chainRoom,new Vector3(5,1.5f,40.9f),new Vector3(12,3,.25f),grey);
             Cube("Lift west bank barrier",chainRoom,new Vector3(-5.5f,1.5f,40.9f),new Vector3(1,3,.25f),grey);
             level.Terminal=Phase(mechanisms,"Exit temporal terminal","L06_Terminal",new Vector3(-8.65f,4.65f,51),purple);
+            // Screen the terminal from the sluice approach so a single player cannot hold both ends.
+            Cube("Terminal alcove baffle",final,new Vector3(-7.4f,5.7f,52.3f),new Vector3(3.2f,5.4f,.4f),grey);
             // The entire completion volume remains beyond the scanner's twelve metre reach.
             Portal(final,60,-9,3,1,3);
             level.FinalDoor=Door("Final sluice",mechanisms,0,red,green);level.FinalDoor.transform.position=new Vector3(1,3,60);level.FinalDoor.ResetMechanism();

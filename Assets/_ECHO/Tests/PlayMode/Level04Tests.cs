@@ -81,11 +81,14 @@ namespace EchoGame.Tests
             c.Echoes.Add(saved);p.EnterResearch();int cycle=c.CycleNumber;
             Assert.That(c.Game.State,Is.EqualTo(GameState.Research));Assert.That(p.FirstDoor.State,Is.EqualTo(DoorState.Open));Assert.That(p.ExitDoor.State,Is.EqualTo(DoorState.Open));
             Assert.That(c.Echoes.Echoes[0].IsActive,Is.False);
+            Assert.That(p.FirstNode.Presentation.Body[0].enabled,Is.False);
             Place(new Vector3(0,3.02f,29.7f));var d=p.FirstNode.transform.position-c.Player.View.position;d.y=0;c.Player.transform.rotation=Quaternion.LookRotation(d);
             yield return Beam(true);yield return Wait(2.5f);c.ToggleRecording();
             Assert.That(c.IsRecording,Is.False);Assert.That(p.FirstNode.HasActivated,Is.False);Assert.That(c.Scanning.PlayerTarget,Is.SameAs(p.FirstNode));
+            Assert.That(p.FirstNode.Presentation.Body[0].enabled,Is.True);
             Assert.That(c.Elapsed,Is.Zero);Assert.That(c.CycleNumber,Is.EqualTo(cycle));foreach(var camera in p.Cameras)Assert.That(camera.Target,Is.Null);
-            yield return Beam(false);c.Game.SetState(GameState.Timeline);c.Game.Resume();Assert.That(c.Game.State,Is.EqualTo(GameState.Research));
+            yield return Beam(false);yield return Step;Assert.That(p.FirstNode.Presentation.Body[0].enabled,Is.False);
+            c.Game.SetState(GameState.Timeline);c.Game.Resume();Assert.That(c.Game.State,Is.EqualTo(GameState.Research));
             c.Game.TogglePause();c.Game.Resume();Assert.That(c.Game.State,Is.EqualTo(GameState.Research));
             Place(c.Exit.transform.position);yield return Wait(.1f);Assert.That(c.Game.State,Is.EqualTo(GameState.Research));
             Keys(Key.R);yield return null;yield return null;Keys();
@@ -141,6 +144,131 @@ namespace EchoGame.Tests
             Assert.That(c.Player.Feet.z,Is.LessThan(26.3f),"Walking must not bridge the jump");
             Assert.That(c.CycleNumber,Is.GreaterThan(cycle));Assert.That(c.Echoes.Echoes.Count,Is.EqualTo(1));
             c.Restart(false);Place(new Vector3(0,3.02f,23.5f));yield return Jump();
+        }
+        [UnityTest] public IEnumerator DiscoveryPulseCrossesTheBottomOfTheShaftAndRespectsDoors()
+        {
+            p.EnterResearch();
+            Assert.That(c.Game.DiscoveryPulse, Is.Not.Null);
+            var effects = GameObject.Find("Discovery pulse effects").transform;
+            var approach = WaveAt(21);
+            var shaft = WaveAt(25);
+            var landing = WaveAt(27.2f);
+            var fork = WaveAt(38.25f);
+            Place(new Vector3(0,3.02f,22));
+            yield return Pulse();
+            Assert.That(approach.enabled, Is.True);
+            Assert.That(shaft.enabled, Is.True);
+            Assert.That(landing.enabled, Is.False);
+            var properties = new MaterialPropertyBlock();
+            shaft.GetPropertyBlock(properties);
+            Assert.That(properties.GetVector("_SurfaceSweep").w, Is.GreaterThan(6));
+            Assert.That(properties.GetFloat("_FallEntryWall"), Is.EqualTo(3));
+            yield return Wait(.65f);
+            Assert.That(landing.enabled, Is.True);
+            Assert.That(c.Elapsed, Is.Zero);
+
+            Place(new Vector3(0,3.02f,27));
+            yield return Pulse();
+            shaft.GetPropertyBlock(properties);
+            Assert.That(properties.GetFloat("_FallEntryWall"), Is.EqualTo(4));
+            Assert.That(approach.enabled, Is.False);
+            yield return Wait(.65f);
+            Assert.That(approach.enabled, Is.True);
+
+            p.StartCycle();
+            Place(new Vector3(0,3.02f,31));
+            c.ToggleRecording();
+            yield return Pulse();
+            Assert.That(fork.enabled, Is.False);
+            Assert.That(c.IsRecording, Is.True);
+            Assert.That(p.FirstNode.IsDiscovered || p.FirstNode.HasActivated, Is.False);
+            Assert.That(p.FirstNode.PulseVisibility, Is.Zero);
+
+            p.EnterResearch();
+            Place(new Vector3(0,3.02f,31));
+            yield return Pulse();
+            Assert.That(fork.enabled, Is.True);
+            Assert.That(p.ExitNode.IsDiscovered || p.ExitNode.HasActivated, Is.False);
+            Assert.That(p.ExitNode.PulseVisibility, Is.Zero);
+
+            MeshRenderer WaveAt(float z)
+            {
+                var room = System.Array.Find(effects.GetComponentsInChildren<MeshFilter>(),
+                    filter => Mathf.Abs(filter.sharedMesh.bounds.center.z - z) < .02f &&
+                        filter.sharedMesh.name == "Discovery room grid");
+                Assert.That(room, Is.Not.Null);
+                return room.GetComponent<MeshRenderer>();
+            }
+
+            IEnumerator Pulse()
+            {
+                Keys(Key.Q);
+                yield return null;
+                yield return null;
+                Keys();
+                yield return Wait(.8f);
+            }
+        }
+        [UnityTest] public IEnumerator DiscoveryPulseRevealsOnlyTheReachedCameraOutline()
+        {
+            p.EnterResearch();
+            var near = p.Cameras[0].GetComponent<CameraVisionFloor>();
+            var far = p.Cameras[2].GetComponent<CameraVisionFloor>();
+            near.Rebuild();
+            far.Rebuild();
+            Assert.That(near.PulseOutlined, Is.False);
+            Assert.That(far.PulseOutlined, Is.False);
+            c.Game.DiscoveryPulse.Emit(c.Player);
+            yield return Wait(.5f);
+            Assert.That(near.PulseOutlined, Is.True);
+            Assert.That(far.PulseOutlined, Is.False);
+            var arrivals = new List<Vector2>();
+            near.Surface.GetUVs(2, arrivals);
+            var vertices = near.Surface.vertices;
+            Vector3 origin = c.Player.Feet;
+            float first = float.PositiveInfinity, last = 0;
+            foreach (int i in near.Surface.GetIndices(1))
+            {
+                var delta = vertices[i] - origin;
+                float distance = new Vector2(delta.x, delta.z).magnitude;
+                Assert.That(arrivals[i].x, Is.EqualTo(distance).Within(.02f));
+                first = Mathf.Min(first, arrivals[i].x);
+                last = Mathf.Max(last, arrivals[i].x);
+            }
+            Assert.That(last - first, Is.GreaterThan(1));
+            c.Game.DiscoveryPulse.Emit(c.Player);
+            Assert.That(near.PulseOutlined, Is.False);
+            c.Game.DiscoveryPulse.Clear();
+            Assert.That(near.PulseOutlined, Is.False);
+        }
+        [UnityTest] public IEnumerator AtriumCeilingUsesAContinuousShellAboveTheFloorRegions()
+        {
+            p.EnterResearch();
+            var pulse = c.Game.DiscoveryPulse;
+            var effects = GameObject.Find("Discovery pulse effects").transform;
+            var ceiling = effects.Find("Discovery shared ceiling");
+            Assert.That(ceiling, Is.Not.Null);
+            var renderer = ceiling.GetComponent<MeshRenderer>();
+            var mesh = ceiling.GetComponent<MeshFilter>().sharedMesh;
+            Assert.That(mesh.bounds.size.x, Is.GreaterThan(14));
+            Assert.That(mesh.bounds.size.z, Is.GreaterThan(46));
+            var surfaces = new List<Vector2>();
+            mesh.GetUVs(0, surfaces);
+            Assert.That(surfaces.Exists(vertex => vertex.y == 5), Is.True);
+            Assert.That(surfaces.Exists(vertex => vertex.y == 0), Is.False);
+
+            pulse.Emit(c.Player);
+            yield return Wait(.5f);
+            Assert.That(renderer.enabled, Is.False);
+            Place(new Vector3(0, 3.02f, 22));
+            pulse.Emit(c.Player);
+            Assert.That(renderer.enabled, Is.False);
+            yield return Wait(.8f);
+            Assert.That(renderer.enabled, Is.False);
+            yield return Wait(.85f);
+            Assert.That(renderer.enabled, Is.True);
+            pulse.Clear();
+            Assert.That(renderer.enabled, Is.False);
         }
         [UnityTest] public IEnumerator FourRealFragmentsOneEchoFinalRouteCompletesWithinThirtySeconds()
         {

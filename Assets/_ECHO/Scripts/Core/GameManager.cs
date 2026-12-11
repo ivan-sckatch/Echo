@@ -1,9 +1,11 @@
 using System;
+using System.Collections;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement;
 namespace EchoGame
 {
-    public enum GameState { Initializing, Playing, Paused, ResettingCycle, LevelCompleted, Timeline, Research }
+    public enum GameState { Initializing, Playing, Paused, ResettingCycle, LevelCompleted, Timeline, Research, LoadingNextLevel }
     public sealed class GameManager : MonoBehaviour
     {
         public TimeCycleManager Cycles;
@@ -32,6 +34,7 @@ namespace EchoGame
         }
         void Update()
         {
+            if (State == GameState.LoadingNextLevel) return;
             var k = Keyboard.current;
             if (k == null) return;
             bool fullReset = k.rKey.wasPressedThisFrame && (k.leftShiftKey.isPressed || k.rightShiftKey.isPressed);
@@ -67,13 +70,23 @@ namespace EchoGame
             if (pulsePressed && (State == GameState.Playing || State == GameState.Research) && !Cycles.Player.Immobilized)
                 DiscoveryPulse.Emit(Cycles.Player);
             if (State != GameState.Playing) return;
+            bool interact = k.fKey.wasPressedThisFrame && Interaction;
             if (fullReset) Cycles.Restart(true, resetCheckpoint: false);
             else if (k.tKey.wasPressedThisFrame) Cycles.Restart(false);
-            else if (k.rKey.wasPressedThisFrame || (!Cycles.Introduction && !DiscoveryPulse && k.qKey.wasPressedThisFrame)) Cycles.ToggleRecording();
-            if (k.fKey.wasPressedThisFrame && Interaction) Interaction.TryInteract();
+            else if (k.rKey.wasPressedThisFrame || (!Cycles.Introduction && !DiscoveryPulse && k.qKey.wasPressedThisFrame))
+            {
+                if (interact && Cycles.GeometryPuzzle && Cycles.IsRecording)
+                {
+                    Interaction.TryInteract();
+                    interact = false;
+                }
+                Cycles.ToggleRecording();
+            }
+            if (interact) Interaction.TryInteract();
             if (State == GameState.Playing) Cycles.Player.Look();
         }
-        static bool Frozen(GameState state) => state == GameState.Paused || state == GameState.Timeline || state == GameState.LevelCompleted;
+        static bool Frozen(GameState state) => state == GameState.Paused || state == GameState.Timeline ||
+            state == GameState.LevelCompleted || state == GameState.LoadingNextLevel;
         public void SetState(GameState state)
         {
             if (State == state) return;
@@ -95,9 +108,46 @@ namespace EchoGame
         public void Resume() { if (State == GameState.Timeline) SetState(Cycles.IsResearch ? GameState.Research : GameState.Playing); else if (State == GameState.Paused) SetState(resumeState); }
         public void Replay()
         {
+            if (State == GameState.LoadingNextLevel) return;
             if (Cycles.Introduction) Cycles.Introduction.EnterResearch();
+            else if (Cycles.PhasePuzzle) Cycles.Restart(true, countCycle: false, enterResearch: true);
             else Cycles.Restart(true);
         }
+
+        internal void LoadNextLevel(string sceneName)
+        {
+            if (State != GameState.LevelCompleted || string.IsNullOrEmpty(sceneName) ||
+                !Application.CanStreamedLevelBeLoaded(sceneName)) return;
+
+            SetState(GameState.LoadingNextLevel);
+            StartCoroutine(LoadNextLevelAsync(sceneName));
+        }
+
+        IEnumerator LoadNextLevelAsync(string sceneName)
+        {
+            // Let the current frame finish handling the button press before starting scene I/O.
+            yield return null;
+            AsyncOperation operation = null;
+            try
+            {
+                operation = SceneManager.LoadSceneAsync(sceneName);
+            }
+            catch (Exception exception)
+            {
+                Debug.LogException(exception, this);
+            }
+
+            if (operation == null)
+            {
+                Debug.LogError($"ECHO: не удалось начать загрузку сцены {sceneName}.", this);
+                SetState(GameState.LevelCompleted);
+                yield break;
+            }
+
+            // The outgoing GameManager is destroyed by the single-scene load.
+            yield return operation;
+        }
+
         public void EndSession() { Time.timeScale = 1; Cursor.lockState = CursorLockMode.None; Cursor.visible = true; }
         void OnDestroy() => EndSession();
     }

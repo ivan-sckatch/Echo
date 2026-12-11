@@ -13,7 +13,7 @@ namespace EchoGame.Editor
     {
         public const string Reports="C:/Users/user/Desktop/4-ый курс/Диплом/.work-gdd/validation/2026-11-23-Level03FrameFlicker";
         const string Art="Assets/_ECHO/Art/Modular";
-        const string Adapters="Assets/_ECHO/Art/Level03Modular/Adapters";
+        const string Adapters=Level03AdapterPacking.SourceFolder;
         static int floors,ceilings,walls,facings;
         static Transform Group(string name,Transform parent){var t=new GameObject(name).transform;t.SetParent(parent,false);return t;}
         static GameObject Module(string section,string name,Transform parent,Vector3 position,float yaw=0)
@@ -169,6 +169,7 @@ namespace EchoGame.Editor
             if(root.GetComponentsInChildren<Collider>().Length!=0)throw new InvalidOperationException("Decorative modules must not add colliders.");
             var now=Object.FindObjectsByType<Collider>(FindObjectsSortMode.None).Select(c=>c.GetEntityId()).ToArray();
             if(original.Any(id=>!now.Contains(id)))throw new InvalidOperationException("Non-door gameplay collider removed.");
+            Level03AdapterPacking.Pack(scene);
             EditorSceneManager.MarkSceneDirty(scene);EditorSceneManager.SaveScene(scene);AssetDatabase.SaveAssets();
             File.WriteAllText(Reports+"/verified.txt",DateTime.UtcNow.ToString("O")+"\nFloor:"+floors+" Ceiling:"+ceilings+" Wall skins:"+walls+" Upper infill:"+facings+"\nCorridor doors lift vertically; the 05_Diagonal model keeps its diagonal seam. Chamber entrances:01Basic. Original non-door colliders:"+original.Length+" retained.\nClipped decorative edge meshes; native module scale. No new phase nodes/buttons. Existing windows, signs, HUD, interactions, timings and route retained. Accepted package unchanged. Balanced edge cuts; fixtures only on whole interior panels; deterministic layout; fitted .90m-deep portal casings with non-overlapping guide/header faces and wrapped structural returns.");
             EditorSceneManager.OpenScene(Level03Builder.Path);EditorApplication.QueuePlayerLoopUpdate();
@@ -189,6 +190,7 @@ namespace EchoGame.Editor
             BuildFragmentFinish(puzzle, environment, modular);
             FitCrossPassage(environment, modular);
             FitGalleryHatches(environment, modular);
+            Level03AdapterPacking.Pack(scene);
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
             AssetDatabase.SaveAssets();

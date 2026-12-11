@@ -9,7 +9,7 @@ namespace EchoGame.UI
     [Flags]
     public enum HudCommands
     {
-        None = 0, ScanPulse = 1, Fragments = 2, Button = 4, Lever = 8, Jump = 16
+        None = 0, ScanPulse = 1, Fragments = 2, Button = 4, Lever = 8, Jump = 16, PhaseAnalysis = 32
     }
     public sealed class RecordingRejection
     {

@@ -21,7 +21,7 @@ namespace EchoGame
             fragments = new List<EchoRecording> { this };
             actions = interactions == null ? new List<RecordedInteraction>() : new List<RecordedInteraction>(interactions);
             actions.Sort((a, b) => a.Time.CompareTo(b.Time));
-            actions.RemoveAll(a => a.Time < StartTime || a.Time >= EndTime);
+            actions.RemoveAll(a => a.Time < StartTime || a.Time > EndTime || (a.Time == EndTime && !a.IncludeAtEnd));
             for (int i = 1; i < frames.Count; i++)
                 if (frames[i].Time < frames[i - 1].Time) throw new System.ArgumentException("Frames must be ordered.");
         }

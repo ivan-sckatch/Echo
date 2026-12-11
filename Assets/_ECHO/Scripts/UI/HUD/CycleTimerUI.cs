@@ -13,29 +13,34 @@ namespace EchoGame.UI
             string clock = research ? "ИССЛЕДОВАНИЕ" : UITheme.Clock(Mathf.Ceil(data.Remaining));
             if (clock != previous) { Clock.text = clock; previous = clock; }
             bool fragments = (data.Commands & HudCommands.Fragments) != 0;
+            bool phaseAnalysis = (data.Commands & HudCommands.PhaseAnalysis) != 0;
+            bool pulse = (data.Commands & HudCommands.ScanPulse) != 0;
             string text;
             float height;
             if (research)
             {
                 const string begin = "R — начать прохождение";
-                bool pulse = (data.Commands & HudCommands.ScanPulse) != 0;
-                text = fragments ? "ПКМ — анализ\n" + begin + "\nTab — следы" :
+                text = fragments ? (pulse ? "Q — импульс  ·  ПКМ — анализ\n" : "ПКМ — анализ\n") + begin + "\nTab — следы" :
+                    phaseAnalysis ? "Q — сканировать  ·  ПКМ — анализ\n" + begin + "\nTab — следы" :
                     pulse ? "Q — сканировать\n" + begin : "";
-                height = fragments ? 70 : pulse ? 48 : 30;
+                height = fragments || phaseAnalysis ? 70 : pulse ? 48 : 30;
             }
             else
             {
                 text = (data.PlayerCaptured ? "ЗАХВАТ  ·  " : "") + "ЦИКЛ " + data.Cycle.ToString("00");
                 if (fragments)
                 {
-                    text += "\nПКМ — сканер";
-                    if ((data.Commands & HudCommands.Button) != 0) text += "  ·  F — кнопка";
-                    if ((data.Commands & HudCommands.Lever) != 0) text += "  ·  F — рычаг";
-                    if ((data.Commands & HudCommands.Jump) != 0) text += "  ·  Space — прыжок";
-                    text += "\nT — повтор  ·  Tab — следы\nBackspace — осмотр";
+                    string scanner = pulse ? "\nQ — импульс  ·  ПКМ — сканер" : "\nПКМ — сканер";
+                    if ((data.Commands & HudCommands.Button) != 0) scanner += "  ·  F — кнопка";
+                    if ((data.Commands & HudCommands.Lever) != 0) scanner += "  ·  F — рычаг";
+                    string jump = (data.Commands & HudCommands.Jump) != 0 ? "  ·  Space — прыжок" : "";
+                    text += pulse
+                        ? scanner + "\nT — повтор" + jump + "\nTab — следы  ·  Backspace — осмотр"
+                        : scanner + jump + "\nT — повтор  ·  Tab — следы\nBackspace — осмотр";
                     if (data.Recording != RecordingState.Recording) text += "\nR — начать запись";
                 }
-                height = !fragments ? 30 : data.Recording == RecordingState.Recording ? 96 : 118;
+                if (phaseAnalysis) text += "\nBackspace — осмотр";
+                height = phaseAnalysis ? 48 : !fragments ? 30 : data.Recording == RecordingState.Recording ? 96 : 118;
             }
             if (Cycle.text != text) Cycle.text = text;
             var rect = Cycle.rectTransform;
@@ -49,7 +54,7 @@ namespace EchoGame.UI
                 Cycle.outlineWidth = .16f;
                 styledCommands = true;
             }
-            Cycle.color = fragments || (research && (data.Commands & HudCommands.ScanPulse) != 0) ? UITheme.Text : UITheme.Muted;
+            Cycle.color = fragments || phaseAnalysis || (research && (data.Commands & HudCommands.ScanPulse) != 0) ? UITheme.Text : UITheme.Muted;
             Clock.fontSize = research ? 24 : 36;
             Clock.color = !research && data.Remaining <= 5 ? UITheme.Error : UITheme.Text;
         }

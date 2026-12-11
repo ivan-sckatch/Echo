@@ -83,6 +83,7 @@ namespace EchoGame.Editor
             world.Game = game; world.Cycles = cycles; world.PlayerScanner = scanner; world.Nodes = new[] { hidden, a, b }; world.PlayerBeamMaterial = playerBeam; world.EchoBeamMaterial = echoBeam;
             game.Cycles = cycles; cycles.Game = game; cycles.Player = player; cycles.Spawn = spawn; cycles.Echoes = echoes;
             cycles.Recorder = playerObject.AddComponent<EchoRecorder>(); cycles.Exit = exit; cycles.Scanning = world; cycles.PhasePuzzle = puzzle;
+            puzzle.Cycles = cycles;
             cycles.LevelName = "02 · Скрытый сигнал"; cycles.Duration = 30; cycles.AutoStartRecording = true;
             cycles.UI = EchoUIBuilder.Install(game, cycles);
             DoorFrameGeometry.FitStructuralReveals(scene);

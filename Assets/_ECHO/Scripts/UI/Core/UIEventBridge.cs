@@ -102,7 +102,8 @@ namespace EchoGame.UI
                 RecordStart = Cycles.RecordingStart, RecordEnd = Cycles.IsRecording ? Cycles.Elapsed : Cycles.RecordingEnd,
                 Recording = Cycles.IsRecording ? RecordingState.Recording : Cycles.HasFinishedRecording ? RecordingState.Completed : RecordingState.Waiting,
                 Phase = Game.State == GameState.Playing ? SessionPhase.Playing : Game.State == GameState.Paused ? SessionPhase.Paused :
-                    Game.State == GameState.Timeline ? SessionPhase.Timeline : Game.State == GameState.LevelCompleted ? SessionPhase.Completed : SessionPhase.Resetting,
+                    Game.State == GameState.Timeline ? SessionPhase.Timeline :
+                    (Game.State == GameState.LevelCompleted || Game.State == GameState.LoadingNextLevel) ? SessionPhase.Completed : SessionPhase.Resetting,
                 Echoes = list, Level = Cycles.LevelName, IsResearch = Cycles.IsResearch,
                 Commands = GetHudCommands(),
                 ShowEchoIntroduction = ShowGameplayText && Cycles.Introduction,
@@ -132,8 +133,9 @@ namespace EchoGame.UI
         {
             if (!ShowGameplayText) return HudCommands.None;
             if (Cycles.Introduction) return HudCommands.ScanPulse;
+            if (Cycles.PhasePuzzle) return HudCommands.ScanPulse | HudCommands.PhaseAnalysis;
             if (Cycles.TimedPuzzle) return HudCommands.Fragments | HudCommands.Button;
-            if (Cycles.SecurityPuzzle) return HudCommands.Fragments | HudCommands.Jump;
+            if (Cycles.SecurityPuzzle) return HudCommands.Fragments | HudCommands.Jump | HudCommands.ScanPulse;
             if (Cycles.GeometryPuzzle) return HudCommands.Fragments | HudCommands.Lever;
             return HudCommands.None;
         }
@@ -217,12 +219,16 @@ namespace EchoGame.UI
         public void SetSensitivity(float sensitivity) => Cycles.Player.MouseSensitivity = sensitivity;
         public void RestartCycle()
         {
-            if (Cycles.Introduction && Cycles.IsResearch) Cycles.Introduction.EnterResearch();
+            if ((Cycles.Introduction || Cycles.PhasePuzzle) && Cycles.IsResearch) Cycles.ResearchLevel.EnterResearch();
             else Cycles.Restart(false);
         }
         public void ReplayLevel() => Game.Replay();
-        public void MainMenu() { Game.EndSession(); SceneManager.LoadScene("MainMenu"); }
-        public void NextLevel()
-        { if (Game.State == GameState.LevelCompleted && !string.IsNullOrEmpty(Current.NextScene) && Application.CanStreamedLevelBeLoaded(Current.NextScene)) { Game.EndSession(); SceneManager.LoadScene(Current.NextScene); } }
+        public void MainMenu()
+        {
+            if (Game.State == GameState.LoadingNextLevel) return;
+            Game.EndSession();
+            SceneManager.LoadScene("MainMenu");
+        }
+        public void NextLevel() => Game.LoadNextLevel(Current.NextScene);
     }
 }

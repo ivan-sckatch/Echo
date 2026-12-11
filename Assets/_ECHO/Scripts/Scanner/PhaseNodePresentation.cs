@@ -38,7 +38,7 @@ namespace EchoGame
             if(properties==null)properties=new MaterialPropertyBlock();
             bool signal=node.IsSignaling||SignalFlash>0;
             var coreColor=signal?new Color(.12f,.9f,.47f):new Color(.12f,.76f,.84f);
-            float visibleReveal = Mathf.Max(Reveal, node.PulseVisibility);
+            float visibleReveal = node.IsInspected ? 1 : Mathf.Max(Reveal, node.PulseVisibility);
             Paint(Body,visibleReveal,Color.white,Color.black,false);
             Paint(Core,visibleReveal,coreColor,coreColor*(signal?.8f:.12f+.4f*Opening+.32f*node.PulseVisibility),true);
             // Fine broken contours remain visible before discovery without revealing a solid housing.

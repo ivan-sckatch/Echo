@@ -11,6 +11,9 @@ Shader "ECHO/Discovery Pulse"
         [HideInInspector] _RoomMax ("Room maximum", Vector) = (0,0,0,0)
         [HideInInspector] _SurfaceHeights ("Floor and ceiling heights", Vector) = (0,0,0,0)
         [HideInInspector] _CeilingTiming ("Last wall arrival, return end and far corner", Vector) = (0,0,0,0)
+        [HideInInspector] _SurfaceSweep ("Continuous surfaces, treads, rise and fall depth", Vector) = (0,0,0,0)
+        [HideInInspector] _CeilingEdges ("Walls that reach the ceiling", Vector) = (1,1,1,1)
+        [HideInInspector] _FallEntryWall ("Wall where the wave enters a fall zone", Float) = 0
         [HideInInspector] _OpeningCount ("Openings", Float) = 0
         [HideInInspector] _DetourCount ("Detours", Float) = 0
         [HideInInspector] _SignalAge ("Cable signal age", Float) = -1
@@ -30,13 +33,14 @@ Shader "ECHO/Discovery Pulse"
             #pragma target 3.5
             #pragma vertex Vert
             #pragma fragment Frag
+            #pragma multi_compile_local _ ECHO_FALL_SURFACE
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
                 float4 _Tint, _WaveStart, _RouteStart, _RouteDirection;
-                float4 _RoomMin, _RoomMax, _SurfaceHeights, _CeilingTiming;
+                float4 _RoomMin, _RoomMax, _SurfaceHeights, _CeilingTiming, _SurfaceSweep, _CeilingEdges;
                 float4 _Openings[16], _Detours[16];
-                float _Radius, _Mode, _SignalAge, _OpeningCount, _DetourCount;
+                float _Radius, _Mode, _SignalAge, _OpeningCount, _DetourCount, _FallEntryWall;
             CBUFFER_END
 
             struct Varyings
@@ -45,6 +49,7 @@ Shader "ECHO/Discovery Pulse"
                 float3 positionWS : TEXCOORD0;
                 float2 grid : TEXCOORD1;
                 nointerpolation float detourContact : TEXCOORD2;
+                float arrival : TEXCOORD3;
             };
 
             float DetourMargin(float2 wallPosition, float4 detour)
@@ -81,13 +86,15 @@ Shader "ECHO/Discovery Pulse"
                 return 0;
             }
 
-            Varyings Vert(float3 positionOS : POSITION, float2 uv : TEXCOORD0, float4 hex : TEXCOORD1)
+            Varyings Vert(float3 positionOS : POSITION, float2 uv : TEXCOORD0, float4 hex : TEXCOORD1, float2 scan : TEXCOORD2)
             {
                 Varyings output;
                 output.positionWS = TransformObjectToWorld(positionOS);
                 output.positionCS = TransformWorldToHClip(output.positionWS);
                 output.grid = uv;
                 output.detourContact = 0;
+                output.arrival = scan.x;
+                #if !defined(ECHO_FALL_SURFACE)
                 if (_Mode > .5 && _Mode < 1.5 && hex.w > 0)
                 {
                     float3 center = TransformObjectToWorld(hex.xyz);
@@ -101,6 +108,7 @@ Shader "ECHO/Discovery Pulse"
                         break;
                     }
                 }
+                #endif
                 return output;
             }
 
@@ -110,13 +118,113 @@ Shader "ECHO/Discovery Pulse"
                 return _CeilingTiming.x - .1 * (_CeilingTiming.z - floorDistance);
             }
 
+            float Tread(float z)
+            {
+                float steps = _SurfaceSweep.y;
+                float stepIndex = clamp(floor((z - _RoomMin.z) / (_RoomMax.z - _RoomMin.z) * steps), 0, steps - 1);
+                return _SurfaceHeights.x + (stepIndex + 1) * _SurfaceSweep.z;
+            }
+
             float FloorDistance(float2 floorPosition)
             {
+                if (_SurfaceSweep.y > 1)
+                {
+                    float2 delta = abs(floorPosition - _WaveStart.xz);
+                    return _WaveStart.w + length(float2(delta.x, delta.y + abs(Tread(floorPosition.y) - Tread(_WaveStart.z))));
+                }
                 return _WaveStart.w + distance(floorPosition, _WaveStart.xz);
+            }
+
+            #if defined(ECHO_FALL_SURFACE)
+            float2 UnfoldFallSurface(float3 world, float surface)
+            {
+                bool alongX = _FallEntryWall > .5 && _FallEntryWall < 2.5;
+                float across = alongX ? world.z : world.x;
+                float axis = alongX ? world.x : world.z;
+                float2 bounds = alongX ? float2(_RoomMin.x, _RoomMax.x) : float2(_RoomMin.z, _RoomMax.z);
+                bool positive = _FallEntryWall < 1.5 || (_FallEntryWall > 2.5 && _FallEntryWall < 3.5);
+                float depth = positive ? axis - bounds.x : bounds.y - axis;
+                float rise = max(0, world.y - _SurfaceHeights.x);
+                if (surface < .5) return float2(across, depth);
+                if (abs(surface - _FallEntryWall) < .5) return float2(across, -rise);
+                bool parallel = (alongX && surface < 2.5) || (!alongX && surface > 2.5);
+                if (parallel) return float2(across, depth + rise);
+
+                bool minimumSide = surface < 1.5 || (surface > 2.5 && surface < 3.5);
+                return float2(across + (minimumSide ? -rise : rise), depth);
+            }
+
+            float FallArrival(float3 world, float surface, float2 unfolded)
+            {
+                float rise = max(0, world.y - _SurfaceHeights.x);
+                if (_FallEntryWall < .5) return FloorDistance(world.xz) + rise + max(0, _WaveStart.y - _SurfaceHeights.x);
+                float2 origin = UnfoldFallSurface(_WaveStart.xyz, _FallEntryWall);
+                float arrival = length(unfolded - origin);
+                bool alongX = _FallEntryWall < 2.5;
+                bool side = surface > .5 && ((alongX && surface > 2.5) || (!alongX && surface < 2.5));
+                if (side)
+                {
+                    // Match the near wall at its corner and the floor at the foot of the wall.
+                    // Fade the corner route out before the far wall, which the wave reaches via the floor.
+                    float across = abs((alongX ? world.z : world.x) - origin.x);
+                    float descent = -origin.y;
+                    float atCorner = length(float2(across, descent - rise));
+                    float overFloor = length(float2(across + rise, descent));
+                    float extent = alongX ? _RoomMax.x - _RoomMin.x : _RoomMax.z - _RoomMin.z;
+                    arrival += (atCorner - overFloor) * (1 - smoothstep(0, extent, unfolded.y));
+                }
+                return _WaveStart.w + arrival;
+            }
+
+            float FallHexLine(float2 surfacePosition)
+            {
+                const float radius = .31;
+                float2 spacing = radius * float2(3, sqrt(3));
+                float2 a = (frac(surfacePosition / spacing + .5) - .5) * spacing;
+                float2 b = (frac(surfacePosition / spacing) - .5) * spacing;
+                float2 cell = abs(dot(a, a) < dot(b, b) ? a : b);
+                float h = max(cell.y, dot(cell, float2(.8660254, .5)));
+                float edge = abs(h - .24);
+                float aa = .004;
+                return 1 - smoothstep(.008 - aa, .008 + aa, edge);
+            }
+            #endif
+
+            float ContinuousSurfaceDistance(float3 world, float surface)
+            {
+                float floorDistance = FloorDistance(world.xz);
+                if (surface < .5) return floorDistance;
+                if (surface > 5.5)
+                {
+                    float2 delta = abs(world.xz - _WaveStart.xz);
+                    float vertical = abs(world.y - Tread(_WaveStart.z));
+                    return _WaveStart.w + length(float2(delta.x, delta.y + vertical));
+                }
+                if (surface < 4.5)
+                {
+                    float bottom = _SurfaceSweep.y > 1 ? Tread(world.z) : _SurfaceHeights.x;
+                    float2 delta = abs(world.xz - _WaveStart.xz);
+                    if (_SurfaceSweep.y > 1) delta.y += abs(bottom - Tread(_WaveStart.z));
+                    delta += (surface < 2.5 ? float2(1, 0) : float2(0, 1)) * max(0, world.y - bottom);
+                    return _WaveStart.w + length(delta);
+                }
+
+                // Unfold each wall and the ceiling into the floor plane and take the earliest route.
+                float2 low = _RoomMin.xz, high = _RoomMax.xz;
+                float2 source = _WaveStart.xz, p = world.xz;
+                float rise = world.y - _SurfaceHeights.x;
+                float2 lowRoute = source + p - 2 * low + rise;
+                float2 highRoute = 2 * high - source - p + rise;
+                float2 across = source - p;
+                float4 routes = float4(length(float2(lowRoute.x, across.y)), length(float2(highRoute.x, across.y)),
+                    length(float2(across.x, lowRoute.y)), length(float2(across.x, highRoute.y)));
+                routes = lerp(1e6, routes, _CeilingEdges);
+                return _WaveStart.w + min(min(routes.x, routes.y), min(routes.z, routes.w));
             }
 
             float SurfaceDistance(float3 world, float surface)
             {
+                if (_SurfaceSweep.x > .5) return ContinuousSurfaceDistance(world, surface);
                 float2 delta = world.xz - _WaveStart.xz;
                 if (surface < .5) return FloorDistance(world.xz);
                 if (surface < 4.5)
@@ -140,9 +248,19 @@ Shader "ECHO/Discovery Pulse"
 
             half4 Frag(Varyings input) : SV_Target
             {
+                #if defined(ECHO_FALL_SURFACE)
+                float2 folded = UnfoldFallSurface(input.positionWS, input.grid.y);
+                float trail = _Radius - FallArrival(input.positionWS, input.grid.y, folded);
+                float alpha = FallHexLine(folded) * smoothstep(-.1, .28, trail) * (1 - smoothstep(.35, 2.15, trail));
+                return half4(1.35, .065, .035, alpha);
+                #else
                 half4 tint = _Tint;
                 float2 floorPosition = input.positionWS.xz;
-                if (_Mode > 1.5)
+                if (_Mode > 2.5)
+                {
+                    tint.a *= smoothstep(-.04, .16, _Radius - input.arrival);
+                }
+                else if (_Mode > 1.5)
                 {
                     tint.a *= smoothstep(-.04, .13, _Radius - FloorDistance(floorPosition));
                     if (_SignalAge >= 0)
@@ -177,9 +295,10 @@ Shader "ECHO/Discovery Pulse"
                     float trail = _Radius - arrival;
                     float edge = smoothstep(0, .26, input.grid.x) * (1 - smoothstep(.74, 1, input.grid.x));
                     tint.a *= edge * smoothstep(-.1, .28, trail) * (1 - smoothstep(.35, 2.15, trail));
-                    tint.rgb = lerp(tint.rgb, half3(1, .045, .045), input.detourContact) * (1 + rim);
+                    tint.rgb = lerp(tint.rgb, half3(1.35, .065, .035), input.detourContact) * (1 + rim);
                 }
                 return tint;
+                #endif
             }
             ENDHLSL
         }

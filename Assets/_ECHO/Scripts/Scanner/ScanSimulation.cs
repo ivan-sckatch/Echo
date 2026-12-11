@@ -23,6 +23,7 @@ namespace EchoGame
         readonly Dictionary<int, ScanVisualController> echoes = new Dictionary<int, ScanVisualController>();
         readonly List<int> removed = new List<int>();
         bool initialized, introShown, discoveryHintShown, overlapHintShown;
+        PhaseNode inspectedNode;
         void OnEnable() { if (Game) Game.StateChanged += OnState; }
         void OnDisable() { if (Game) Game.StateChanged -= OnState; HideBeams(); }
         void EnsureInitialized()
@@ -35,6 +36,7 @@ namespace EchoGame
         void OnState(GameState state) { if (state != GameState.Playing) HideBeams(); }
         public void HideBeams()
         {
+            SetInspectedNode(null);
             if (PlayerVisual) PlayerVisual.Hide();
             foreach (var visual in echoes.Values) if (visual) visual.Hide();
         }
@@ -42,7 +44,7 @@ namespace EchoGame
         {
             EnsureInitialized(); Registry.Rebuild(Nodes); PlayerScanner.ResetScanner(); PlayerTarget = null;
             contributing.Clear(); foreach (var node in Nodes) node.ResetNode(); HideBeams(); PruneEchoVisuals();
-            if (TutorialHints && !introShown)
+            if (TutorialHints && !introShown && (!Cycles.PhasePuzzle || !Cycles.IsResearch))
             {
                 introShown = true;
                 Cycles.Notify(Game && Game.DiscoveryPulse
@@ -96,8 +98,16 @@ namespace EchoGame
             var frame = PlayerScanner.ReadInput();
             PlayerScanner.Inspect(Cycles);
             PlayerTarget = ScanDetector.Trace(frame, PlayerScanner.Range, DetectionMask, Registry, false, out var end, PlayerScanner.transform);
+            if (Cycles.PhasePuzzle || Cycles.SecurityPuzzle) SetInspectedNode(PlayerTarget);
             PlayerScanner.SetTarget(PlayerTarget ? PlayerTarget.StableId : null);
             PlayerVisual.Render(frame, end, PlayerTarget);
+        }
+        void SetInspectedNode(PhaseNode node)
+        {
+            if (inspectedNode == node) return;
+            if (inspectedNode) inspectedNode.SetInspected(false);
+            inspectedNode = node;
+            if (inspectedNode) inspectedNode.SetInspected(true);
         }
     }
 }

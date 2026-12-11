@@ -33,7 +33,8 @@ namespace EchoGame.Editor
                     InstallFragmentTutorial(existingPuzzle);
                     EditorSceneManager.SaveScene(existing);
                 }
-                else if (!existingPuzzle.Cycles.Player.GetComponent<DiscoveryPulse>())
+                else if (Level03ButtonArt.Fit(existingPuzzle.Buttons[0]) ||
+                    !existingPuzzle.Cycles.Player.GetComponent<DiscoveryPulse>())
                 {
                     ScanSceneAuthoring.Level03(existingPuzzle);
                     EditorSceneManager.SaveScene(existing);
@@ -251,6 +252,7 @@ namespace EchoGame.Editor
                 landingSignal,
                 Sign("Exit button signal", tutorial, new Vector3(-.35f, 3.05f, 22.5f), "МОСТ · ЖДЁТ ФРАГМЕНТ", new Vector2(3.6f, 1.05f), 2.2f, UITheme.Cyan, backing, 90)
             };
+            Level03ButtonArt.Fit(puzzle.Buttons[0]);
             ScanSceneAuthoring.Level03(puzzle);
             EditorUtility.SetDirty(puzzle);
         }

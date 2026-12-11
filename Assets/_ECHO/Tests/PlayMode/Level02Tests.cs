@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using EchoGame.UI;
 using NUnit.Framework;
+using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
@@ -19,6 +20,7 @@ namespace EchoGame.Tests
         {
             Time.timeScale = 1; yield return SceneManager.LoadSceneAsync("Level_02"); yield return null;
             c = Object.FindAnyObjectByType<TimeCycleManager>(); puzzle = c.PhasePuzzle;
+            puzzle.StartCycle();
             mouse = InputSystem.AddDevice<Mouse>(); InputSystem.QueueStateEvent(mouse, new MouseState());
             Time.timeScale = 8; yield return null;
         }
@@ -41,7 +43,7 @@ namespace EchoGame.Tests
             var cc = c.Player.GetComponent<CharacterController>();
             for (int i = 0; i < maxSteps; i++)
             {
-                if (c.Game.State != GameState.Playing) yield break;
+                if (c.Game.State != GameState.Playing && c.Game.State != GameState.Research) yield break;
                 Vector3 delta = target - c.Player.Feet; delta.y = 0;
                 if (delta.magnitude < .12f) yield break;
                 cc.Move(Vector3.ClampMagnitude(delta, c.Player.Speed * Time.fixedDeltaTime)); yield return Step;
@@ -59,6 +61,60 @@ namespace EchoGame.Tests
                 Scan = new ScanFrame(true, new Vector3(-5, 1.67f, 17), Vector3.left, puzzle.NodeA.StableId) };
             var last = first; last.Time = end;
             return new EchoRecording(new List<EchoFrame> { first, last });
+        }
+        [UnityTest] public IEnumerator ResearchAllowsExploringResonanceRoomAndClosesDoorsOnR()
+        {
+            yield return SceneManager.LoadSceneAsync("Level_02"); yield return null;
+            c = Object.FindAnyObjectByType<TimeCycleManager>(); puzzle = c.PhasePuzzle;
+            var ui = Object.FindAnyObjectByType<UIManager>();
+            Assert.That(c.Game.State, Is.EqualTo(GameState.Research));
+            Assert.That(c.CycleNumber, Is.Zero);
+            Assert.That(c.IsRecording, Is.False);
+            Assert.That(ui.Provider.Current.IsResearch, Is.True);
+
+            Aim(puzzle.HiddenNode); yield return Scan(3);
+            Assert.That(puzzle.HiddenNode.Visual.enabled, Is.True);
+            Assert.That(ui.Provider.Current.Scanner.Target, Is.EqualTo(puzzle.HiddenNode.DisplayName));
+            Assert.That(puzzle.HiddenNode.ActivationProgress(0), Is.Zero);
+            Assert.That(puzzle.FirstDoor.State, Is.EqualTo(DoorState.Open));
+            Assert.That(puzzle.FirstDoorUnlocked, Is.False);
+            Assert.That(puzzle.FinalDoor.State, Is.EqualTo(DoorState.Closed));
+            Assert.That(c.Elapsed, Is.Zero);
+            yield return Beam(false); yield return Step;
+            Assert.That(puzzle.HiddenNode.Visual.enabled, Is.False);
+            yield return Walk(new Vector3(0, 0, 12));
+            yield return Walk(new Vector3(-5, 0, 17));
+            Assert.That(c.Player.Feet.z, Is.GreaterThan(16.8f));
+            Aim(puzzle.NodeA); yield return Scan(3);
+            Assert.That(ui.Provider.Current.Scanner.Target, Is.EqualTo(puzzle.NodeA.DisplayName));
+            Assert.That(puzzle.NodeA.ActivationProgress(0), Is.Zero);
+            Assert.That(puzzle.FinalDoor.State, Is.EqualTo(DoorState.Closed));
+            yield return Beam(false);
+
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            try
+            {
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.R)); yield return null;
+                Assert.That(c.Game.State, Is.EqualTo(GameState.Playing));
+                Assert.That(c.CycleNumber, Is.EqualTo(1));
+                Assert.That(c.IsRecording, Is.True);
+                Assert.That(c.RecordingStart, Is.Zero);
+                Assert.That(Vector3.Distance(c.Player.Feet, c.Spawn.position), Is.LessThan(.05f));
+                Assert.That(puzzle.FirstDoorUnlocked, Is.False);
+                Assert.That(puzzle.FirstDoor.State, Is.EqualTo(DoorState.Closed));
+                Assert.That(puzzle.FinalDoor.State, Is.EqualTo(DoorState.Closed));
+
+                c.Echoes.Add(EchoAtA());
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.Backspace)); yield return null;
+                Assert.That(c.Game.State, Is.EqualTo(GameState.Research));
+                Assert.That(c.CycleNumber, Is.EqualTo(1));
+                Assert.That(c.IsRecording, Is.False);
+                Assert.That(c.Echoes.Echoes.Count, Is.EqualTo(1));
+                Assert.That(c.Echoes.Echoes[0].IsActive, Is.False);
+                Assert.That(puzzle.FirstDoor.State, Is.EqualTo(DoorState.Open));
+                Assert.That(puzzle.FinalDoor.State, Is.EqualTo(DoorState.Closed));
+            }
+            finally { InputSystem.RemoveDevice(keyboard); }
         }
         [UnityTest] public IEnumerator RealTwoCycleRouteOpensBothDoorsAndCompletesWithOneEcho()
         {
@@ -237,13 +293,35 @@ namespace EchoGame.Tests
             var first = Object.FindAnyObjectByType<TimeCycleManager>(); var ui = Object.FindAnyObjectByType<UIManager>();
             first.Game.SetState(GameState.LevelCompleted); yield return null;
             Assert.That(ui.Complete.NextLevel.gameObject.activeSelf, Is.True);
-            ui.Complete.NextLevel.onClick.Invoke(); yield return null; yield return null;
+            ui.Complete.NextLevel.onClick.Invoke();
+            yield return new WaitUntil(() => SceneManager.GetActiveScene().name == "Level_02");
+            yield return null;
             Assert.That(SceneManager.GetActiveScene().name, Is.EqualTo("Level_02"));
             c = Object.FindAnyObjectByType<TimeCycleManager>();
             var secondUi = Object.FindAnyObjectByType<UIManager>(); secondUi.Commands.MainMenu(); yield return null; yield return null;
             var menu = Object.FindAnyObjectByType<UIManager>(); menu.Main.LevelSelect.onClick.Invoke();
             Assert.That(menu.Levels.SecondLevel.gameObject.activeSelf, Is.True); menu.Levels.SecondLevel.onClick.Invoke(); yield return null; yield return null;
             Assert.That(SceneManager.GetActiveScene().name, Is.EqualTo("Level_02")); c = Object.FindAnyObjectByType<TimeCycleManager>();
+            secondUi = Object.FindAnyObjectByType<UIManager>();
+            c.Game.SetState(GameState.LevelCompleted);
+            var nextLevel = secondUi.Complete.NextLevel;
+            string caption = nextLevel.GetComponentInChildren<TMP_Text>().text;
+            secondUi.Complete.NextLevel.onClick.Invoke();
+            Assert.That(SceneManager.GetActiveScene().name, Is.EqualTo("Level_02"));
+            Assert.That(secondUi.State, Is.EqualTo(UIState.Completed));
+            Assert.That(nextLevel.GetComponentInChildren<TMP_Text>().text, Is.EqualTo(caption));
+            Assert.That(nextLevel.interactable, Is.True);
+            Assert.That(secondUi.Complete.Replay.interactable, Is.True);
+            Assert.That(secondUi.Complete.MainMenu.interactable, Is.True);
+            Assert.That(Time.timeScale, Is.Zero);
+
+            secondUi.Commands.ReplayLevel();
+            secondUi.Commands.MainMenu();
+            secondUi.Commands.NextLevel();
+            Assert.That(c.Game.State, Is.EqualTo(GameState.LoadingNextLevel));
+            yield return new WaitUntil(() => SceneManager.GetActiveScene().name == "Level_03");
+            yield return null;
+            Assert.That(Object.FindAnyObjectByType<GameManager>().State, Is.EqualTo(GameState.Research));
         }
         public static IEnumerator CaptureWorld(UIManager shell, string name)
         {

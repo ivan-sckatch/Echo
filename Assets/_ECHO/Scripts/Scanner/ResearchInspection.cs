@@ -40,7 +40,10 @@ namespace EchoGame
                     var level=cycles.GeometryPuzzle;
                     title=mechanism==level.Middle[1] ? "ПОДВИЖНАЯ ПЕРЕГОРОДКА" :
                         mechanism==level.Lower[2] || mechanism==level.Middle[2] || mechanism==level.Upper[2] ? "ПОДЪЁМНАЯ СЕКЦИЯ" : "ВЫДВИЖНОЙ МОСТ";
-                    action = "Меняет положение по сигналу. Контрольная точка фиксирует завершённое движение."; return true;
+                    action = mechanism == level.Lower[2]
+                        ? "Поднимается, когда обе плиты нажаты и мосты выдвинуты."
+                        : "Меняет положение по сигналу.";
+                    return true;
                 }
                 var plate = hit.GetComponentInParent<PressurePlate>();
                 if (plate) { title = "НАЖИМНАЯ ПЛАТФОРМА " + (plate==cycles.GeometryPuzzle.PlateA ? "A" : "B"); action = "Управляет мостом, пока на ней находится игрок или Эхо."; return true; }
@@ -51,7 +54,7 @@ namespace EchoGame
                 var checkpoints=cycles.GeometryPuzzle.Checkpoints;
                 for(int i=0;i<checkpoints.CheckpointVisuals.Length;i++)
                     if(hit.GetComponent<Renderer>()==checkpoints.CheckpointVisuals[i])
-                    { title="КОНТРОЛЬНАЯ ТОЧКА "+(i+1);action="Фиксирует завершённую геометрию секции и начинает новую временную петлю.";return true; }
+                    { title="КОНТРОЛЬНАЯ ТОЧКА "+(i+1);action="Начинает новую временную петлю.";return true; }
             }
             if (cycles.TimedPuzzle && cycles.TimedPuzzle.BridgePlate)
             {
@@ -81,6 +84,15 @@ namespace EchoGame
                 return true;
             }
             var node = hit.GetComponentInParent<PhaseNode>();
+            if (node && cycles.PhasePuzzle)
+            {
+                var puzzle = cycles.PhasePuzzle;
+                title = node.DisplayName;
+                action = node == puzzle.HiddenNode
+                    ? $"В цикле зарядка за {node.ActivationSeconds:0.#} с открывает первую дверь."
+                    : $"В цикле игрок и Эхо держат сигналы A и B одновременно {puzzle.RequiredOverlap:0.#} с, чтобы открыть выход.";
+                return true;
+            }
             if (node && cycles.SecurityPuzzle)
             {
                 bool exit = node == cycles.SecurityPuzzle.ExitNode;

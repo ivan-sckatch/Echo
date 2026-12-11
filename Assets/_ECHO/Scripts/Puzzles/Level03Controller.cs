@@ -17,8 +17,7 @@ namespace EchoGame
         public bool BridgeLatched { get; private set; }
         public bool HoldingBridgePlate => BridgePlate && BridgePlate.Contains(Cycles.Player.Feet);
         float bridgeFragmentEnd = -1;
-        public bool IsResearch => researchSuspended;
-        bool researchSuspended;
+        public bool IsResearch { get; internal set; }
         public Material ScannerMaterial;
         ScanVisualController scanVisual;
         PulseButton lastAnalysis;
@@ -38,14 +37,11 @@ namespace EchoGame
                 registry.Add(b.StableId, b);
             }
         }
-        public void EnterResearch()
-        {
-            Cycles.Restart(false, false); Cycles.Echoes.Evaluate(-1); researchSuspended = true; Cycles.Game.SetState(GameState.Research);
-        }
-        public void StartCycle() { researchSuspended = false; Cycles.Restart(false); }
+        public void EnterResearch() => Cycles.Restart(false, countCycle: false, enterResearch: true);
+        public void StartCycle() => Cycles.Restart(false);
         public void ResetMechanisms()
         {
-            researchSuspended = false; if (scanVisual) scanVisual.Hide();
+            if (scanVisual) scanVisual.Hide();
             CurrentRejection = null; foreach (var d in Doors) d.ResetDoor(); foreach (var b in Buttons) b.ResetButton();
             if (Chambers != null) foreach (var chamber in Chambers) chamber.ResetChamber();
             if (BridgePlate)
@@ -54,7 +50,12 @@ namespace EchoGame
                 bridgeFragmentEnd = -1;
                 BridgePlate.SetActive(false);
                 BridgeGate.ResetMechanism();
-                SetBridgeDeck(false);
+                SetBridgeDeck(IsResearch);
+                if (IsResearch)
+                {
+                    BridgeGate.SetCommand(true);
+                    BridgeGate.Tick(BridgeGate.OpenSeconds, Cycles.Player.Feet);
+                }
                 RefreshFragmentSignals();
             }
         }
@@ -108,7 +109,8 @@ namespace EchoGame
 
         void RefreshFragmentSignals()
         {
-            string text = bridgeFragmentEnd < 0 ? "МОСТ · ЖДЁТ ФРАГМЕНТ" :
+            string text = IsResearch ? "МОСТ · ОТКРЫТ\nДля осмотра" :
+                bridgeFragmentEnd < 0 ? "МОСТ · ЖДЁТ ФРАГМЕНТ" :
                 Cycles.Elapsed < bridgeFragmentEnd ? "ЭХО ВОСПРОИЗВОДИТСЯ\nДождись конца фрагмента" :
                 "ФРАГМЕНТ ЗАВЕРШЁН\nМожно начать следующую запись";
             foreach (var signal in FragmentSignals)

@@ -27,7 +27,7 @@ namespace EchoGame
         public Level06Controller PhysicsPuzzle;
         public Level01Introduction Introduction;
         public MonoBehaviour[] CycleResettables = new MonoBehaviour[0];
-        public IResearchLevel ResearchLevel => Introduction ? (IResearchLevel)Introduction : TimedPuzzle ? (IResearchLevel)TimedPuzzle : SecurityPuzzle ? (IResearchLevel)SecurityPuzzle : GeometryPuzzle ? (IResearchLevel)GeometryPuzzle : PhysicsPuzzle;
+        public IResearchLevel ResearchLevel => Introduction ? (IResearchLevel)Introduction : PhasePuzzle ? (IResearchLevel)PhasePuzzle : TimedPuzzle ? (IResearchLevel)TimedPuzzle : SecurityPuzzle ? (IResearchLevel)SecurityPuzzle : GeometryPuzzle ? (IResearchLevel)GeometryPuzzle : PhysicsPuzzle;
         public bool IsResearch => ResearchLevel != null && ResearchLevel.IsResearch;
         public void MarkEchoUsed(int id) => usedEchoes.Add(id);
         readonly System.Collections.Generic.HashSet<int> usedEchoes = new System.Collections.Generic.HashSet<int>();
@@ -95,7 +95,7 @@ namespace EchoGame
             if (IsRecording) Recorder.Capture(Player.Capture(Elapsed));
             if (SecurityPuzzle) SecurityPuzzle.Tick(dt);
             ClockChanged?.Invoke(Elapsed);
-            if (Exit.Contains(Player) && (!PhasePuzzle || PhasePuzzle.FinalDoorUnlocked) && (!SecurityPuzzle || SecurityPuzzle.CanExit) && (!GeometryPuzzle || GeometryPuzzle.CanExit) && (!PhysicsPuzzle || PhysicsPuzzle.CanExit)) { IsRecording = false; RecordingEnd = Elapsed; RecordingChanged?.Invoke(); Game.SetState(GameState.LevelCompleted); return; }
+            if (Exit.Contains(Player) && (!PhasePuzzle || PhasePuzzle.FinalDoorUnlocked) && (!SecurityPuzzle || SecurityPuzzle.CanExit) && (!GeometryPuzzle || GeometryPuzzle.CanExit)) { IsRecording = false; RecordingEnd = Elapsed; RecordingChanged?.Invoke(); Game.SetState(GameState.LevelCompleted); return; }
             if (Elapsed >= Duration) SaveAndRestart();
         }
         bool ResetAfterFall()
@@ -158,6 +158,8 @@ namespace EchoGame
         {
             if (Game.State == GameState.ResettingCycle) return;
             if (Introduction) Introduction.IsResearch = enterResearch;
+            if (PhasePuzzle) PhasePuzzle.IsResearch = enterResearch;
+            if (TimedPuzzle) TimedPuzzle.IsResearch = enterResearch;
             Game.SetState(GameState.ResettingCycle);
             if (full)
             {
@@ -175,7 +177,7 @@ namespace EchoGame
             if (Puzzle) Puzzle.ResetMechanisms();
             foreach (var component in CycleResettables) if (component is ICycleResettable resettable) resettable.ResetCycle();
             Elapsed = 0; if (countCycle) { CycleNumber++; Attempts++; }
-            Echoes.Evaluate(0);
+            Echoes.Evaluate(enterResearch ? -1 : 0);
             foreach (var echo in Echoes.Echoes) echo.ResetEvents();
             Physics.SyncTransforms();
             if (Puzzle && !enterResearch) Puzzle.Evaluate(Player, Echoes, 0);

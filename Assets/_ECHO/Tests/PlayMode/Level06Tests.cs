@@ -112,7 +112,12 @@ namespace EchoGame.Tests
             Assert.That(p.IsRouteValid(c.Echoes.Echoes[0]),Is.True,"Final route incorrectly rejected");
             Assert.That(p.Terminal.IsSignaling,Is.True,"Echo2 must hold exit terminal");
             Capture("FinalPowered");
-            yield return Walk(1,56);yield return Walk(1,62);Assert.That(c.Game.State,Is.EqualTo(GameState.LevelCompleted));
+            yield return Walk(1,56);yield return Walk(1,61);
+            Assert.That(c.Game.State,Is.EqualTo(GameState.Playing));
+            yield return Until(c.Echoes.Echoes[0].Recording.Duration+.25f);
+            Assert.That(p.Terminal.IsSignaling,Is.False);
+            Assert.That(p.FinalDoor.State,Is.EqualTo(DoorState.Closed));
+            yield return Walk(1,62);Assert.That(c.Game.State,Is.EqualTo(GameState.LevelCompleted));
             Assert.That(c.UsedEchoCount,Is.EqualTo(2));
             c.Game.Replay();yield return Wait(.1f);Assert.That(p.ActiveCheckpoint,Is.Zero);Assert.That(c.Player.Feet.z,Is.LessThan(-5));
         }
@@ -133,6 +138,30 @@ namespace EchoGame.Tests
             c.Restart(false);
             Assert.That(p.ActiveCheckpoint, Is.EqualTo(1));
             Assert.That(p.TutorialDoor.State, Is.EqualTo(DoorState.Open));
+        }
+        [UnityTest] public IEnumerator EchoReplaysRecoveryAfterMissingTheLift()
+        {
+            c.Player.Teleport(p.Checkpoints.Checkpoints[0]);yield return Step;
+            c.Player.Teleport(p.Checkpoints.Checkpoints[1]);yield return Step;
+            Assert.That(p.ActiveCheckpoint,Is.EqualTo(2));
+            yield return Walk(1.5f,30);
+            Aim(p.Release.transform.position);c.Game.Interaction.TryInteract();
+            yield return Wait(12);
+            Assert.That(p.Platform.AtTarget,Is.True);
+            yield return Walk(-.5f,30.5f);
+            var recovery=Object.FindAnyObjectByType<PhysicsChainRecovery>();
+            Aim(recovery.transform.position);c.Game.Interaction.TryInteract();
+            Assert.That(p.Release.Released,Is.False);
+            yield return Ride();yield return Scan(p.Terminal);
+            float terminalTime=c.Elapsed+1;
+            yield return Until(terminalTime+2);c.SaveAndRestart();yield return Scan(p.Terminal,false);
+
+            var echo=c.Echoes.Echoes[0];
+            Assert.That(echo.Recording.Actions.Count,Is.EqualTo(3));
+            yield return Until(terminalTime);
+            Assert.That(p.Receiver.IsActive,Is.True);
+            Assert.That(p.Platform.AtTarget,Is.True);
+            Assert.That(p.Terminal.HasEchoSignal,Is.True);
         }
         [UnityTest] public IEnumerator TutorialCheckpointAcceptsHeldCubeOnLastTick()
         {
@@ -249,7 +278,7 @@ namespace EchoGame.Tests
             Assert.That(c.Game.State,Is.EqualTo(GameState.Research));Assert.That(p.ActiveCheckpoint,Is.EqualTo(1));
             p.StartCycle();Assert.That(p.ActiveCheckpoint,Is.EqualTo(1));Assert.That(c.Player.Feet.z,Is.EqualTo(6).Within(.1f));
         }
-        [UnityTest] public IEnumerator ScannerReachesBridgeFromAcrossRoomButNotTerminalFromExit()
+        [UnityTest] public IEnumerator ScannerReachesBridgeFromAcrossRoomButNotTerminalFromSluice()
         {
             Assert.That(c.Player.Scanner.Range,Is.EqualTo(12));
             yield return Tutorial();yield return Walk(2,6);
@@ -258,6 +287,13 @@ namespace EchoGame.Tests
             Assert.That(c.Scanning.PlayerTarget,Is.EqualTo(p.BridgeNode));Assert.That(p.Bridge.AtTarget,Is.True);
             c.SaveAndRestart();yield return Scan(p.BridgeNode,false);yield return Until(c.Echoes.Echoes[0].Recording.Duration-.08f);
             Assert.That(p.BridgeNode.HasEchoSignal,Is.True);Assert.That(p.Bridge.AtTarget,Is.True);
+            var terminalPosition=p.Terminal.transform.position;
+            var approach=p.FinalDoor.transform.position+new Vector3(-1.2f,1.65f,-.86f);
+            var aim=new ScanFrame(true,approach,terminalPosition-approach,p.Terminal.StableId);
+            Assert.That(Vector3.Distance(approach,terminalPosition),Is.LessThan(c.Player.Scanner.Range));
+            Assert.That(ScanDetector.Raycast(aim,c.Player.Scanner.Range,c.Scanning.DetectionMask,
+                QueryTriggerInteraction.Collide,null,out var hit),Is.True);
+            Assert.That(hit.collider.name,Is.EqualTo("Terminal alcove baffle"));
             var exit=c.Exit.transform.position;var half=c.Exit.HalfExtents;
             for(int x=-1;x<=1;x++)for(int z=-1;z<=1;z++)
             {
@@ -270,15 +306,15 @@ namespace EchoGame.Tests
         }
         [UnityTest] public IEnumerator MassDeduplicationRecoveryAndExitConditions()
         {
-            Assert.That(c.Echoes.MaximumEchoes,Is.EqualTo(2));Assert.That(p.CanExit,Is.False);
+            Assert.That(c.Echoes.MaximumEchoes,Is.EqualTo(2));Assert.That(p.FinalDoor.Command,Is.False);
             var extra=p.Cube.gameObject.AddComponent<BoxCollider>();extra.size=Vector3.one*.8f;
             p.Cube.Body.position=p.TutorialPlate.transform.position+Vector3.up*.55f;yield return Wait(1);
             Assert.That(p.TutorialPlate.TotalMass,Is.EqualTo(10).Within(.01f));Assert.That(p.TutorialPlate.IsActive,Is.True);
             p.Cube.Body.mass=3;yield return Wait(.2f);Assert.That(p.TutorialPlate.IsActive,Is.False);p.Cube.Body.mass=10;
-            p.Release.Release();yield return Wait(12);Assert.That(p.CanExit,Is.False,"Missing terminal must keep exit shut");
+            p.Release.Release();yield return Wait(12);Assert.That(p.FinalDoor.Command,Is.False,"Missing terminal must keep exit shut");
             p.RecoverChain();yield return Wait(.2f);Assert.That(p.Release.Released,Is.False);Assert.That(p.Platform.Progress,Is.Zero);
             p.Ball.Body.position=Vector3.down*10;yield return Wait(.2f);Assert.That(p.Ball.Body.position.y,Is.GreaterThan(2));
-            c.Restart(true);yield return Wait(.1f);Assert.That(c.Echoes.Echoes.Count,Is.Zero);Assert.That(p.CanExit,Is.False);
+            c.Restart(true);yield return Wait(.1f);Assert.That(c.Echoes.Echoes.Count,Is.Zero);Assert.That(p.FinalDoor.Command,Is.False);
         }
         [UnityTest] public IEnumerator InaccessibleRecordedRouteCannotSignalRemoteTerminal()
         {
